@@ -1,0 +1,79 @@
+from __future__ import annotations
+
+import asyncio
+
+from app.db import init_db
+from app.pipeline.extractor import extract_document_from_text
+from app.pipeline.orchestrator import verify_text
+from app.pipeline.report import export_csv, export_html, export_pdf
+from app.pipeline.verifier import extract_structured_attributes
+from app.samples.sample_cases import SAMPLE_CASES
+from app.schemas import ExistenceStatus, SupportVerdict
+
+
+def test_extract_apa_and_ieee_citations():
+    doc = extract_document_from_text(SAMPLE_CASES[0]["text"])
+    assert len(doc.references) >= 4
+    assert len(doc.claims) >= 4
+    keys = {k for c in doc.claims for k in c.citation_keys}
+    assert any("Vaswani" in k for k in keys)
+    assert any("Devlin" in k for k in keys)
+
+    ieee_doc = extract_document_from_text(SAMPLE_CASES[1]["text"])
+    assert len(ieee_doc.references) == 2
+    assert any(c.implicit_context for c in ieee_doc.claims)
+
+
+def test_structured_attributes_extraction():
+    attr = extract_structured_attributes(
+        "BERT achieves 80.5% accuracy on the GLUE benchmark and outperforms all baseline models."
+    )
+    assert attr.metric == "Accuracy"
+    assert "80.5%" in attr.values
+    assert attr.dataset is not None and "GLUE" in attr.dataset
+    assert "all" in attr.generalization_terms
+
+
+def test_end_to_end_sample_verification_offline(tmp_path, monkeypatch):
+    import app.db as db_mod
+
+    monkeypatch.setattr(db_mod, "DB_PATH", tmp_path / "test_claimtrace.db")
+    init_db()
+
+    report = asyncio.run(
+        verify_text(
+            text=SAMPLE_CASES[0]["text"],
+            filename="sample_review.txt",
+            input_type="sample",
+            abstention_threshold=0.55,
+            use_live_apis=False,
+        )
+    )
+
+    assert report.summary.total_claims >= 4
+    assert report.summary.total_references >= 4
+
+    verdicts = {c.verdict for c in report.claims}
+    # Expect mixed verdicts: supported, unsupported (numerical mismatch on GLUE 95.8% vs 80.5%), unverifiable
+    assert SupportVerdict.SUPPORTED in verdicts
+    assert SupportVerdict.UNSUPPORTED in verdicts
+    assert SupportVerdict.UNVERIFIABLE in verdicts
+
+    # Vaswani 2018 vs 2017 should be flagged as discrepancy
+    vaswani_ref = next(r for r in report.references if r.matched_title and "Attention Is All You Need" in r.matched_title)
+    assert vaswani_ref.existence_status == ExistenceStatus.VERIFIED_WITH_DISCREPANCIES
+
+    # Verify export generators work cleanly
+    report_dict = report.model_dump()
+    csv_out = export_csv(report_dict)
+    html_out = export_html(report_dict)
+    pdf_out = export_pdf(report_dict)
+    assert "claim_id" in csv_out
+    assert "ClaimTrace Verification Report" in html_out
+    assert pdf_out.startswith(b"%PDF")
+
+    # Verify live workspace stats are computed dynamically from SQLite
+    stats = db_mod.compute_workspace_stats()
+    assert stats["total_documents"] == 1
+    assert stats["total_claims"] == report.summary.total_claims
+    assert len(stats["threshold_curve"]) == 7
