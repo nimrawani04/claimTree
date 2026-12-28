@@ -271,6 +271,26 @@ def list_documents(limit: int = 25) -> list[dict[str, Any]]:
     return items
 
 
+def delete_document(document_id: str) -> bool:
+    """Delete a stored document report and cascade-remove linked records."""
+    with get_conn() as conn:
+        cur = conn.execute("DELETE FROM documents WHERE id = ?", (document_id,))
+        return cur.rowcount > 0
+
+
+def get_db_diagnostics() -> dict[str, int]:
+    """Return lightweight row counts for health diagnostics."""
+    with get_conn() as conn:
+        docs = conn.execute("SELECT COUNT(*) FROM documents").fetchone()[0]
+        claims = conn.execute("SELECT COUNT(*) FROM claims").fetchone()[0]
+        cache_entries = conn.execute("SELECT COUNT(*) FROM api_cache").fetchone()[0]
+    return {
+        "documents": int(docs),
+        "claims": int(claims),
+        "cache_entries": int(cache_entries),
+    }
+
+
 def apply_reviewer_override(
     document_id: str,
     claim_id: str,
