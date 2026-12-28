@@ -77,3 +77,10 @@ def test_end_to_end_sample_verification_offline(tmp_path, monkeypatch):
     assert stats["total_documents"] == 1
     assert stats["total_claims"] == report.summary.total_claims
     assert len(stats["threshold_curve"]) == 7
+
+    # Verify diagnostics & deletion
+    diag = db_mod.get_db_diagnostics()
+    assert diag["documents"] == 1
+    assert db_mod.delete_document(report.document_id) is True
+    assert db_mod.delete_document(report.document_id) is False
+    assert db_mod.get_db_diagnostics()["documents"] == 0
