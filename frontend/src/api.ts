@@ -36,6 +36,13 @@ export async function fetchDocument(documentId: string): Promise<VerificationRep
   return handleJson<VerificationReport>(res)
 }
 
+export async function deleteDocument(documentId: string): Promise<{ deleted: boolean; document_id: string }> {
+  const res = await fetch(`${API_BASE}/api/v1/documents/${encodeURIComponent(documentId)}`, {
+    method: 'DELETE',
+  })
+  return handleJson<{ deleted: boolean; document_id: string }>(res)
+}
+
 export async function verifyText(payload: {
   text: string
   filename?: string
@@ -70,12 +77,13 @@ export async function verifyPdf(
   file: File,
   abstentionThreshold = 0.6,
   useLiveApis = true,
+  mode: 'existence_only' | 'claim_support' = 'claim_support',
 ): Promise<VerificationReport> {
   const fd = new FormData()
   fd.append('file', file)
   fd.append('abstention_threshold', String(abstentionThreshold))
   fd.append('use_live_apis', String(useLiveApis))
-  fd.append('mode', 'claim_support')
+  fd.append('mode', mode)
   const res = await fetch(`${API_BASE}/api/v1/verify/pdf`, {
     method: 'POST',
     body: fd,
