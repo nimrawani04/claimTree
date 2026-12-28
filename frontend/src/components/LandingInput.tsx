@@ -7,8 +7,8 @@ interface LandingInputProps {
   stats: WorkspaceStats | null
   threshold: number
   onThresholdChange: (v: number) => void
-  onVerifyText: (text: string, useLiveApis: boolean) => void
-  onVerifyPdf: (file: File, useLiveApis: boolean) => void
+  onVerifyText: (text: string, useLiveApis: boolean, mode: 'claim_support' | 'existence_only') => void
+  onVerifyPdf: (file: File, useLiveApis: boolean, mode: 'claim_support' | 'existence_only') => void
   onRunSample: (sampleId: string, useLiveApis: boolean) => void
   onOpenHistory: () => void
   error: string | null
@@ -26,11 +26,14 @@ export function LandingInput({
   error,
 }: LandingInputProps) {
   const [inputMode, setInputMode] = useState<'text' | 'pdf'>('text')
+  const [verifyMode, setVerifyMode] = useState<'claim_support' | 'existence_only'>('claim_support')
   const [text, setText] = useState('')
   const [selectedFile, setSelectedFile] = useState<File | null>(null)
   const [useLiveApis, setUseLiveApis] = useState(true)
   const [dragging, setDragging] = useState(false)
   const fileRef = useRef<HTMLInputElement>(null)
+
+  const wordCount = text.trim() ? text.trim().split(/\s+/).length : 0
 
   const totalClaims = stats?.total_claims ?? 0
   const totalRefs = stats?.total_references ?? 0
@@ -41,9 +44,9 @@ export function LandingInput({
   const handleSubmit = () => {
     if (inputMode === 'text') {
       if (text.trim().length < 10) return
-      onVerifyText(text.trim(), useLiveApis)
+      onVerifyText(text.trim(), useLiveApis, verifyMode)
     } else if (selectedFile) {
-      onVerifyPdf(selectedFile, useLiveApis)
+      onVerifyPdf(selectedFile, useLiveApis, verifyMode)
     }
   }
 
@@ -123,13 +126,25 @@ export function LandingInput({
           </div>
 
           {inputMode === 'text' ? (
-            <textarea
-              value={text}
-              onChange={(e) => setText(e.target.value)}
-              rows={9}
-              placeholder="Paste a literature review, research paragraph, or AI-generated answer containing APA, IEEE, or Harvard citations..."
-              className="w-full bg-transparent text-[15px] text-[#141514] placeholder:text-[#969A96] leading-relaxed outline-none resize-none py-1 border-b border-[#DEDED8] focus:border-[#141514] transition-colors"
-            />
+            <div className="space-y-1.5">
+              <textarea
+                value={text}
+                onChange={(e) => setText(e.target.value)}
+                onKeyDown={(e) => {
+                  if ((e.ctrlKey || e.metaKey) && e.key === 'Enter' && text.trim().length >= 10) {
+                    e.preventDefault()
+                    handleSubmit()
+                  }
+                }}
+                rows={9}
+                placeholder="Paste a literature review, research paragraph, or AI-generated answer containing APA, IEEE, or Harvard citations..."
+                className="w-full bg-transparent text-[15px] text-[#141514] placeholder:text-[#969A96] leading-relaxed outline-none resize-none py-1 border-b border-[#DEDED8] focus:border-[#141514] transition-colors"
+              />
+              <div className="flex items-center justify-between text-[11px] font-mono text-[#7A7E7B]">
+                <span>{wordCount} words · {text.length} chars</span>
+                <span>Ctrl+Enter to verify</span>
+              </div>
+            </div>
           ) : (
             <div
               onDragOver={(e) => {
@@ -194,9 +209,39 @@ export function LandingInput({
           </div>
         </div>
 
-        {/* Right open column: threshold control + notes */}
+        {/* Right open column: mode, threshold control + notes */}
         <div className="lg:col-span-4 lg:border-l lg:border-[#DEDED8] lg:pl-8 space-y-8">
-          <div className="space-y-3">
+          <div className="space-y-2.5">
+            <div className="text-[11px] font-semibold uppercase tracking-wider text-[#6F7470]">
+              Verification mode
+            </div>
+            <div className="flex gap-4 text-xs">
+              <button
+                type="button"
+                onClick={() => setVerifyMode('claim_support')}
+                className={
+                  verifyMode === 'claim_support'
+                    ? 'font-bold text-[#141514] underline underline-offset-4'
+                    : 'text-[#6F7470] hover:text-[#141514]'
+                }
+              >
+                Claim support
+              </button>
+              <button
+                type="button"
+                onClick={() => setVerifyMode('existence_only')}
+                className={
+                  verifyMode === 'existence_only'
+                    ? 'font-bold text-[#141514] underline underline-offset-4'
+                    : 'text-[#6F7470] hover:text-[#141514]'
+                }
+              >
+                Existence only
+              </button>
+            </div>
+          </div>
+
+          <div className="hairline-t pt-6 space-y-3">
             <div className="flex items-center justify-between">
               <span className="text-[11px] font-semibold uppercase tracking-wider text-[#6F7470]">
                 Abstention threshold
