@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { ArrowRight, Download } from 'lucide-react'
+import { ArrowRight, Check, Copy, Download } from 'lucide-react'
 import type { SupportVerdict, VerificationReport, VerifiedClaim } from '../types'
 import { getExportUrl } from '../api'
 import { CoverageLabel, ExistenceBadge, VerdictBadge } from './badges'
@@ -8,6 +8,7 @@ interface ResultsDashboardProps {
   report: VerificationReport
   threshold: number
   searchQuery: string
+  onClearSearch: () => void
   onThresholdChange: (v: number) => void
   onSelectClaim: (claim: VerifiedClaim) => void
 }
@@ -22,11 +23,19 @@ export function ResultsDashboard({
   report,
   threshold,
   searchQuery,
+  onClearSearch,
   onThresholdChange,
   onSelectClaim,
 }: ResultsDashboardProps) {
   const [filter, setFilter] = useState<'all' | SupportVerdict>('all')
   const [view, setView] = useState<'claims' | 'references'>('claims')
+  const [copiedId, setCopiedId] = useState(false)
+
+  const handleCopyReportId = () => {
+    navigator.clipboard?.writeText(report.document_id).catch(() => {})
+    setCopiedId(true)
+    setTimeout(() => setCopiedId(false), 1500)
+  }
 
   const computedCounts = useMemo(() => {
     const counts = { supported: 0, partially_supported: 0, unsupported: 0, unverifiable: 0, abstained: 0 }
@@ -91,10 +100,16 @@ export function ResultsDashboard({
             <span>
               Coverage: <strong className="text-[#141514] tabular">{coveragePct}%</strong> ({answeredCount}/{report.claims.length} judged)
             </span>
-            <span className="font-mono text-[11px] text-[#7A7E7B]">
+            <button
+              type="button"
+              onClick={handleCopyReportId}
+              title="Copy report ID"
+              className="inline-flex items-center gap-1.5 font-mono text-[11px] text-[#7A7E7B] hover:text-[#141514] transition-colors"
+            >
+              {copiedId ? <Check className="w-3 h-3 text-[#3F584C]" /> : <Copy className="w-3 h-3" />}
               {report.document_id} · {report.processing_time_ms} ms
               {report.offline_mode ? ' · curated corpus' : ''}
-            </span>
+            </button>
           </div>
           <div className="h-2 w-full bg-[#E1E2DC] flex">
             {computedCounts.supported > 0 && (
@@ -184,6 +199,22 @@ export function ResultsDashboard({
           </div>
         )}
       </div>
+
+      {/* Active search indicator */}
+      {searchQuery.trim() && (
+        <div className="flex items-center justify-between text-xs text-[#5F6460]">
+          <span>
+            Showing <strong className="text-[#141514]">{filteredClaims.length}</strong> claim(s) matching “{searchQuery.trim()}”
+          </span>
+          <button
+            type="button"
+            onClick={onClearSearch}
+            className="font-semibold text-[#3F584C] hover:text-[#141514]"
+          >
+            Clear filter
+          </button>
+        </div>
+      )}
 
       {/* Clean hairline list */}
       {view === 'claims' ? (
