@@ -8,7 +8,15 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import HTMLResponse, JSONResponse, PlainTextResponse, Response
 
 from .config import CORS_ORIGINS
-from .db import apply_reviewer_override, compute_workspace_stats, init_db, list_documents, load_report
+from .db import (
+    apply_reviewer_override,
+    compute_workspace_stats,
+    delete_document,
+    get_db_diagnostics,
+    init_db,
+    list_documents,
+    load_report,
+)
 from .pipeline.orchestrator import verify_pdf, verify_text
 from .pipeline.report import export_csv, export_html, export_pdf
 from .samples.sample_cases import SAMPLE_CASES
@@ -38,8 +46,13 @@ app.add_middleware(
 
 
 @app.get("/api/health")
-def health() -> dict[str, str]:
-    return {"status": "ok", "service": "ClaimTrace", "version": "0.1.0"}
+def health() -> dict[str, Any]:
+    return {
+        "status": "ok",
+        "service": "ClaimTrace",
+        "version": "0.1.0",
+        "storage": get_db_diagnostics(),
+    }
 
 
 @app.get("/api/samples")
@@ -120,6 +133,14 @@ def get_document_endpoint(document_id: str) -> dict[str, Any]:
     if not report:
         raise HTTPException(status_code=404, detail="Document report not found.")
     return report
+
+
+@app.delete("/api/v1/documents/{document_id}")
+def delete_document_endpoint(document_id: str) -> dict[str, Any]:
+    removed = delete_document(document_id)
+    if not removed:
+        raise HTTPException(status_code=404, detail="Document report not found.")
+    return {"deleted": True, "document_id": document_id}
 
 
 @app.post("/api/v1/documents/{document_id}/claims/{claim_id}/override", response_model=VerificationReport)
