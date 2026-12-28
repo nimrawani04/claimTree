@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import {
+  deleteDocument,
   fetchDocument,
   fetchDocuments,
   fetchSamples,
@@ -43,11 +44,11 @@ export default function App() {
     fetchWorkspaceStats().then(setStats).catch(() => {})
   }
 
-  const handleVerifyText = async (text: string, useLiveApis: boolean) => {
+  const handleVerifyText = async (text: string, useLiveApis: boolean, mode: 'claim_support' | 'existence_only') => {
     setError(null)
     setLoadingLabel('Analyzing pasted text')
     try {
-      const r = await verifyText({ text, filename: 'Pasted Text', abstention_threshold: threshold, use_live_apis: useLiveApis })
+      const r = await verifyText({ text, filename: 'Pasted Text', abstention_threshold: threshold, use_live_apis: useLiveApis, mode })
       setReport(r)
       setSelectedClaim(null)
       setTab('results')
@@ -59,11 +60,11 @@ export default function App() {
     }
   }
 
-  const handleVerifyPdf = async (file: File, useLiveApis: boolean) => {
+  const handleVerifyPdf = async (file: File, useLiveApis: boolean, mode: 'claim_support' | 'existence_only') => {
     setError(null)
     setLoadingLabel(`Parsing & verifying ${file.name}`)
     try {
-      const r = await verifyPdf(file, threshold, useLiveApis)
+      const r = await verifyPdf(file, threshold, useLiveApis, mode)
       setReport(r)
       setSelectedClaim(null)
       setTab('results')
@@ -73,6 +74,15 @@ export default function App() {
     } finally {
       setLoadingLabel(null)
     }
+  }
+
+  const handleDeleteHistory = async (documentId: string) => {
+    await deleteDocument(documentId)
+    if (report?.document_id === documentId) {
+      setReport(null)
+      setSelectedClaim(null)
+    }
+    refreshHistory()
   }
 
   const handleRunSample = async (sampleId: string, useLiveApis: boolean) => {
@@ -213,12 +223,13 @@ export default function App() {
                 report={report}
                 threshold={threshold}
                 searchQuery={searchQuery}
+                onClearSearch={() => setSearchQuery('')}
                 onThresholdChange={setThreshold}
                 onSelectClaim={setSelectedClaim}
               />
             )
           ) : tab === 'history' ? (
-            <HistoryView items={history} onOpen={handleOpenHistory} />
+            <HistoryView items={history} onOpen={handleOpenHistory} onDelete={handleDeleteHistory} />
           ) : tab === 'benchmark' ? (
             <BenchmarkView stats={stats} onStartVerify={() => setTab('verify')} />
           ) : tab === 'about' ? (
