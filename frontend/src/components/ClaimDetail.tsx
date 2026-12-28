@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { ArrowLeft, ExternalLink } from 'lucide-react'
+import { ArrowLeft, Check, Copy, ExternalLink } from 'lucide-react'
 import type { ResolvedReference, SupportVerdict, VerifiedClaim } from '../types'
 import { CoverageLabel, ExistenceBadge, VerdictBadge } from './badges'
 
@@ -24,6 +24,21 @@ export function ClaimDetail({
   const [overrideComment, setOverrideComment] = useState('')
   const [saving, setSaving] = useState(false)
   const [savedMsg, setSavedMsg] = useState<string | null>(null)
+  const [copiedClaim, setCopiedClaim] = useState(false)
+
+  const actionLabels: Record<VerifiedClaim['recommended_action'], { label: string; cls: string }> = {
+    keep: { label: 'Keep claim', cls: 'text-[#2F463B]' },
+    revise: { label: 'Revise claim', cls: 'text-[#876216]' },
+    remove: { label: 'Remove or replace citation', cls: 'text-[#8E3227]' },
+    disclose_uncertainty: { label: 'Disclose uncertainty', cls: 'text-[#555A56]' },
+  }
+  const recAction = actionLabels[claim.recommended_action] || actionLabels.disclose_uncertainty
+
+  const handleCopyClaim = () => {
+    navigator.clipboard?.writeText(claim.claim_text).catch(() => {})
+    setCopiedClaim(true)
+    setTimeout(() => setCopiedClaim(false), 1500)
+  }
 
   const linkedRefs = references.filter((r) => claim.reference_ids.includes(r.id))
   const thresholdAbstained = claim.raw_verdict !== 'unverifiable' && claim.verdict_confidence < threshold
@@ -61,11 +76,27 @@ export function ClaimDetail({
           </span>
         </div>
 
-        <h2 className="text-2xl sm:text-[26px] font-bold text-[#141514] leading-snug max-w-4xl">
-          {claim.claim_text}
-        </h2>
+        <div className="flex items-start justify-between gap-4 max-w-4xl">
+          <h2 className="text-2xl sm:text-[26px] font-bold text-[#141514] leading-snug">
+            {claim.claim_text}
+          </h2>
+          <button
+            type="button"
+            onClick={handleCopyClaim}
+            title="Copy claim text"
+            className="inline-flex items-center gap-1 text-xs font-medium text-[#6F7470] hover:text-[#141514] shrink-0 mt-1.5"
+          >
+            {copiedClaim ? <Check className="w-3.5 h-3.5 text-[#3F584C]" /> : <Copy className="w-3.5 h-3.5" />}
+            {copiedClaim ? 'Copied' : 'Copy'}
+          </button>
+        </div>
 
         <p className="text-sm text-[#3F4340] leading-relaxed max-w-3xl">{claim.explanation}</p>
+
+        <div className="text-xs">
+          <span className="text-[#6F7470]">Recommended action: </span>
+          <span className={`font-semibold ${recAction.cls}`}>{recAction.label}</span>
+        </div>
 
         {/* Flat dual confidence strip */}
         <div className="grid sm:grid-cols-2 gap-8 pt-4 max-w-2xl">
