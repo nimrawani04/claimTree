@@ -154,4 +154,4 @@ def test_partial_provider_outage_is_unavailable_not_not_found(monkeypatch):
     assert resolved.existence_status == ExistenceStatus.VERIFICATION_UNAVAILABLE
     assert "failed" in resolved.notes.lower() or "unavailable" in resolved.notes.lower()
     assert sections == []
-    assert had_network_failure is True
+    assert had_network_failure is False  # Partial outage is not full offline fallback.
