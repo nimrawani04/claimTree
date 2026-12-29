@@ -130,7 +130,7 @@ async def _query_crossref(client: httpx.AsyncClient, ref: ParsedReference) -> tu
     query_key = _norm_doi(ref.doi) if ref.doi else _norm_text(ref.title or ref.raw_reference)
     if not query_key:
         return [], False
-    cache_key = f"crossref:{query_key}"
+    cache_key = f"crossref:v2:{query_key}"
     cached = cache_get(cache_key)
     if cached is not None:
         return cached, False
@@ -196,7 +196,7 @@ async def _query_openalex(client: httpx.AsyncClient, ref: ParsedReference) -> tu
     query_key = _norm_doi(ref.doi) if ref.doi else _norm_text(ref.title or ref.raw_reference)
     if not query_key:
         return [], False
-    cache_key = f"openalex:{query_key}"
+    cache_key = f"openalex:v2:{query_key}"
     cached = cache_get(cache_key)
     if cached is not None:
         return cached, False
@@ -255,7 +255,7 @@ async def _query_semantic_scholar(client: httpx.AsyncClient, ref: ParsedReferenc
     query_key = _norm_doi(ref.doi) if ref.doi else _norm_text(ref.title or ref.raw_reference)
     if not query_key:
         return [], False
-    cache_key = f"s2:{query_key}"
+    cache_key = f"s2:v2:{query_key}"
     cached = cache_get(cache_key)
     if cached is not None:
         return cached, False
@@ -421,7 +421,7 @@ async def resolve_reference(
                 notes=notes,
             ),
             [],
-            api_failures > 0,
+            api_failures == 3,
         )
 
     scored = sorted(
@@ -481,4 +481,4 @@ async def resolve_reference(
         comparison=best_comp,
         notes=notes,
     )
-    return resolved, best_cand.get("sections") or [], api_failures > 0
+    return resolved, best_cand.get("sections") or [], api_failures == 3
