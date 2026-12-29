@@ -13,6 +13,17 @@ from ..samples.sample_cases import VERIFIED_REFERENCE_CORPUS
 from ..schemas import ExistenceStatus, MetadataComparison, ParsedReference, ResolvedReference
 
 
+def _is_api_failure(response: httpx.Response) -> bool:
+    """Return True for HTTP responses that make a metadata search inconclusive.
+
+    A DOI 404 is a normal miss (the resolver can fall back to title search).
+    Rate limits, authentication/permission failures, timeouts, and server errors
+    must never be interpreted as evidence that a publication does not exist.
+    """
+    status = response.status_code
+    return status in {401, 403, 408, 425, 429} or status >= 500 or (400 <= status < 500 and status != 404)
+
+
 def _norm_text(s: Optional[str]) -> str:
     if not s:
         return ""
@@ -129,6 +140,8 @@ async def _query_crossref(client: httpx.AsyncClient, ref: ParsedReference) -> tu
         items: list[dict[str, Any]] = []
         if ref.doi:
             resp = await client.get(f"https://api.crossref.org/works/{_norm_doi(ref.doi)}", headers=headers)
+            if _is_api_failure(resp):
+                return [], True
             if resp.status_code == 200:
                 msg = resp.json().get("message", {})
                 items = [msg]
@@ -139,6 +152,8 @@ async def _query_crossref(client: httpx.AsyncClient, ref: ParsedReference) -> tu
                 params={"query.bibliographic": q, "rows": 3},
                 headers=headers,
             )
+            if _is_api_failure(resp):
+                return [], True
             if resp.status_code == 200:
                 items = resp.json().get("message", {}).get("items", [])
 
@@ -196,10 +211,14 @@ async def _query_openalex(client: httpx.AsyncClient, ref: ParsedReference) -> tu
                 f"https://api.openalex.org/works/https://doi.org/{_norm_doi(ref.doi)}",
                 headers=headers,
             )
+            if _is_api_failure(resp):
+                return [], True
             if resp.status_code == 200:
                 results = [resp.json()]
         if not results:
             resp = await client.get("https://api.openalex.org/works", params=params, headers=headers)
+            if _is_api_failure(resp):
+                return [], True
             if resp.status_code == 200:
                 results = resp.json().get("results", [])
 
@@ -251,6 +270,8 @@ async def _query_semantic_scholar(client: httpx.AsyncClient, ref: ParsedReferenc
                 params={"fields": fields},
                 headers=headers,
             )
+            if _is_api_failure(resp):
+                return [], True
             if resp.status_code == 200:
                 data_list = [resp.json()]
         if not data_list:
@@ -260,6 +281,8 @@ async def _query_semantic_scholar(client: httpx.AsyncClient, ref: ParsedReferenc
                 params={"query": q, "limit": 3, "fields": fields},
                 headers=headers,
             )
+            if _is_api_failure(resp):
+                return [], True
             if resp.status_code == 200:
                 data_list = resp.json().get("data", [])
 
@@ -360,7 +383,9 @@ async def resolve_reference(
     candidates.extend(local_cands)
 
     merged = _merge_candidates(candidates)
-    had_offline_issue = use_live_apis and api_failures == 3 and not local_cands
+    # Any provider failure makes a zero-result lookup inconclusive. Do not turn
+    # partial outages or rate limits into a suspected fabricated citation.
+    had_offline_issue = use_live_apis and api_failures > 0 and not local_cands
 
     if not merged:
         if had_offline_issue:
@@ -409,7 +434,14 @@ async def resolve_reference(
     # Ambiguous check: second distinct candidate very close in score
     ambiguous = len(scored) > 1 and best_score < 0.90 and (best_score - scored[1][1]) < 0.05 and scored[1][1] >= 0.65
 
-    if best_score < 0.55:
+    if best_score < 0.55 and api_failures > 0:
+        status = ExistenceStatus.VERIFICATION_UNAVAILABLE
+        notes = (
+            "One or more academic metadata providers failed during lookup, and the remaining results "
+            "did not establish a reliable match. The citation cannot be classified as absent or fabricated."
+        )
+        confidence = 0.0
+    elif best_score < 0.55:
         status = ExistenceStatus.NOT_FOUND
         notes = "Top retrieved candidates did not match closely enough to confirm existence."
         confidence = round(best_score * 0.5, 3)
