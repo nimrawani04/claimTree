@@ -21,7 +21,7 @@ def _is_api_failure(response: httpx.Response) -> bool:
     must never be interpreted as evidence that a publication does not exist.
     """
     status = response.status_code
-    return status in {401, 403, 408, 425, 429} or status >= 500 or (400 <= status < 500 and status != 404)
+    return status >= 300 and status != 404
 
 
 def _norm_text(s: Optional[str]) -> str:
@@ -390,7 +390,7 @@ async def resolve_reference(
     if not merged:
         if had_offline_issue:
             status = ExistenceStatus.VERIFICATION_UNAVAILABLE
-            notes = "All academic metadata APIs were unreachable. Could not verify existence."
+            notes = "One or more academic metadata APIs failed during lookup. Could not establish whether the reference exists."
         else:
             # Heuristic: full bibliographic entry with author, title, venue, year yet zero hits across databases
             looks_fabricated = bool(ref.title and ref.authors and ref.year and ref.venue and not had_offline_issue)
@@ -421,7 +421,7 @@ async def resolve_reference(
                 notes=notes,
             ),
             [],
-            api_failures == 3,
+            api_failures > 0,
         )
 
     scored = sorted(
@@ -481,4 +481,4 @@ async def resolve_reference(
         comparison=best_comp,
         notes=notes,
     )
-    return resolved, best_cand.get("sections") or [], api_failures == 3
+    return resolved, best_cand.get("sections") or [], api_failures > 0
