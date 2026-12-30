@@ -228,7 +228,16 @@ def _leading_entity_markers(text: str) -> set[str]:
             markers.add(base_identifier)
         # Title-case names are useful after the sentence-initial token, but
         # ordinary sentence starters are deliberately excluded.
-        elif index > 0 and len(token) > 2 and token[0].isupper() and token[1:].islower():
+        elif (
+            len(token) > 2
+            and token[0].isupper()
+            and (
+                index > 0 and token[1:].islower()
+                or any(char.isupper() for char in token[1:])
+            )
+        ):
+            # Mixed-case names such as RoBERTa are identifiers even at the
+            # start of a sentence; ordinary words such as "On" are not.
             markers.add(lower)
     return markers
 
