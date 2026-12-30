@@ -14,8 +14,8 @@ STOPWORDS = {
     "over", "than", "then", "also", "such", "more", "most", "can", "may", "will", "would",
 }
 RESULT_SECTION_RE = re.compile(
-    r"\b(results?|experiments?|evaluation|findings?|performance|ablation|quantitative|"
-    r"benchmark(?:ing)?|empirical analysis|error analysis)\b",
+    r"\b(results?|experiments?|evaluation|evaluations|findings?|ablation|"
+    r"quantitative results?|empirical results?|empirical analysis|error analysis|performance evaluation)\b",
     re.IGNORECASE,
 )
 MIN_RETRIEVAL_SCORE = 0.08
