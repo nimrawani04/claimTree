@@ -241,6 +241,28 @@ python -m uvicorn app.main:app --reload --port 8000
 
 Interactive OpenAPI docs: http://127.0.0.1:8000/docs
 
+### Optional: Enable the DeBERTa NLI model
+
+The default installation stays lightweight and uses ClaimTrace's structured heuristic fallback. To enable the real Natural Language Inference cross-encoder, install the optional ML dependencies from the `backend` directory:
+
+```powershell
+python -m pip install torch --index-url https://download.pytorch.org/whl/cpu
+python -m pip install -r requirements-nli.txt
+$env:CLAIMTRACE_NLI_ENABLED = "true"
+$env:CLAIMTRACE_NLI_DEVICE = "cpu"
+python -m uvicorn app.main:app --reload --port 8000
+```
+
+The first eligible verification downloads `cross-encoder/nli-deberta-v3-small` from Hugging Face and caches it locally. Check `http://127.0.0.1:8000/api/health` and inspect the `nli.enabled`, `nli.loaded`, and `nli.load_error` fields.
+
+Useful configuration:
+- `CLAIMTRACE_NLI_ENABLED`: enable or disable model inference (default: `false`).
+- `CLAIMTRACE_NLI_MODEL`: model identifier (default: `cross-encoder/nli-deberta-v3-small`).
+- `CLAIMTRACE_NLI_DEVICE`: `cpu`, `cuda`, `mps`, or `auto` (default: `cpu`).
+- `CLAIMTRACE_NLI_MAX_LENGTH`: maximum token length for each passage/claim pair (default: `384`).
+
+The model is trained on general-domain SNLI and MultiNLI, not specifically on scientific citation claims. Its scores are not calibrated probabilities and should be evaluated on a labeled ClaimTrace benchmark before being used for research conclusions. If model loading or inference fails, ClaimTrace records the fallback method and uses the structured heuristic verifier rather than treating the claim as verified.
+
 ### 2. Frontend (React + TypeScript + Vite + Tailwind)
 
 ```powershell
