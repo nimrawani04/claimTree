@@ -239,7 +239,7 @@ def _normalize_dataset_label(value: Optional[str]) -> str:
         return ""
     normalized = re.sub(r"\s+", " ", value.lower()).strip()
     normalized = re.sub(r"\b(benchmark|dataset|score)\b", "", normalized)
-    normalized = re.sub(r"\\s+", " ", normalized).strip()
+    normalized = re.sub(r"\s+", " ", normalized).strip()
     aliases = {
         "glue": "glue",
         "the glue": "glue",
@@ -256,8 +256,8 @@ def _numeric_context_matches(claim_context: str, evidence_context: str) -> bool:
     if claim_attr.metric and evidence_attr.metric and claim_attr.metric != evidence_attr.metric:
         return False
     if claim_attr.dataset and evidence_attr.dataset:
-        claim_dataset = re.sub(r"\s+", " ", claim_attr.dataset.lower()).strip()
-        evidence_dataset = re.sub(r"\s+", " ", evidence_attr.dataset.lower()).strip()
+        claim_dataset = _normalize_dataset_label(claim_attr.dataset)
+        evidence_dataset = _normalize_dataset_label(evidence_attr.dataset)
         if claim_dataset != evidence_dataset:
             return False
 
@@ -268,8 +268,8 @@ def _numeric_context_matches(claim_context: str, evidence_context: str) -> bool:
     dataset_match = bool(
         claim_attr.dataset
         and evidence_attr.dataset
-        and re.sub(r"\s+", " ", claim_attr.dataset.lower()).strip()
-        == re.sub(r"\s+", " ", evidence_attr.dataset.lower()).strip()
+        and _normalize_dataset_label(claim_attr.dataset)
+        == _normalize_dataset_label(evidence_attr.dataset)
     )
     metric_match = bool(claim_attr.metric and evidence_attr.metric and claim_attr.metric == evidence_attr.metric)
 
