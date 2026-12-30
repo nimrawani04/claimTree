@@ -4,11 +4,11 @@ import asyncio
 
 from app.db import init_db
 from app.pipeline.extractor import extract_document_from_text
-from app.pipeline.orchestrator import verify_text
+from app.pipeline.orchestrator import _compute_summary, verify_text
 from app.pipeline.report import export_csv, export_html, export_pdf
 from app.pipeline.verifier import extract_structured_attributes
 from app.samples.sample_cases import SAMPLE_CASES
-from app.schemas import ExistenceStatus, SupportVerdict
+from app.schemas import EvidenceCoverage, ExistenceStatus, SupportVerdict, VerifiedClaim
 
 
 def test_extract_apa_and_ieee_citations():
@@ -84,3 +84,34 @@ def test_end_to_end_sample_verification_offline(tmp_path, monkeypatch):
     assert db_mod.delete_document(report.document_id) is True
     assert db_mod.delete_document(report.document_id) is False
     assert db_mod.get_db_diagnostics()["documents"] == 0
+
+
+
+def test_document_summary_counts_results_section_as_full_text():
+    result_claim = VerifiedClaim(
+        claim_id="claim-result",
+        original_sentence="The model achieved 86.7% accuracy.",
+        claim_text="The model achieved 86.7% accuracy.",
+        evidence_coverage=EvidenceCoverage.RESULTS_SECTION,
+        verdict_confidence=0.82,
+    )
+    abstract_claim = VerifiedClaim(
+        claim_id="claim-abstract",
+        original_sentence="The paper discusses language models.",
+        claim_text="The paper discusses language models.",
+        evidence_coverage=EvidenceCoverage.ABSTRACT,
+        verdict_confidence=0.65,
+    )
+    metadata_claim = VerifiedClaim(
+        claim_id="claim-metadata",
+        original_sentence="The paper reports an improvement.",
+        claim_text="The paper reports an improvement.",
+        evidence_coverage=EvidenceCoverage.METADATA_ONLY,
+        verdict_confidence=0.30,
+    )
+
+    summary = _compute_summary([], [result_claim, abstract_claim, metadata_claim])
+
+    assert summary.full_text_available == 1
+    assert summary.abstract_only == 1
+    assert summary.metadata_only == 1
