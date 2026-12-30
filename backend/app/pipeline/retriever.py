@@ -163,23 +163,27 @@ def _jaccard_similarity(left: set[str], right: set[str]) -> float:
 
 
 def _deduplicate_chunks(chunks: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    """Drop exact/near duplicate chunks while retaining the first source location."""
+    """Remove near duplicates within a paper without collapsing separate sources."""
     unique: list[dict[str, Any]] = []
-    token_sets: list[set[str]] = []
+    token_sets_by_reference: dict[str, list[set[str]]] = {}
     for chunk in chunks:
         text = str(chunk.get("text") or "").strip()
         tokens = set(_tokenize(text))
         if not text or not tokens:
             continue
+
+        reference_id = str(chunk.get("reference_id") or "")
+        previous_chunks = token_sets_by_reference.setdefault(reference_id, [])
         if any(
             _jaccard_similarity(tokens, previous) >= NEAR_DUPLICATE_THRESHOLD
-            for previous in token_sets
+            for previous in previous_chunks
         ):
             continue
+
         item = dict(chunk)
         item["text"] = text
         unique.append(item)
-        token_sets.append(tokens)
+        previous_chunks.append(tokens)
     return unique
 
 
