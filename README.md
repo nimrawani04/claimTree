@@ -253,7 +253,7 @@ $env:CLAIMTRACE_NLI_DEVICE = "cpu"
 python -m uvicorn app.main:app --reload --port 8000
 ```
 
-The first eligible verification downloads `cross-encoder/nli-deberta-v3-small` from Hugging Face and caches it locally. Check `http://127.0.0.1:8000/api/health` and inspect the `nli.enabled`, `nli.loaded`, and `nli.load_error` fields.
+The first eligible verification downloads [`cross-encoder/nli-deberta-v3-small`](https://huggingface.co/cross-encoder/nli-deberta-v3-small) from Hugging Face and caches it locally. The model card documents the three output classes and the SNLI/MultiNLI training data. Check `http://127.0.0.1:8000/api/health` and inspect the `nli.enabled`, `nli.loaded`, and `nli.load_error` fields.
 
 Useful configuration:
 - `CLAIMTRACE_NLI_ENABLED`: enable or disable model inference (default: `false`).
