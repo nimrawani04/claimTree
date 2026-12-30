@@ -18,7 +18,10 @@ RESULT_SECTION_RE = re.compile(
     r"benchmark(?:ing)?|empirical analysis|error analysis)\b",
     re.IGNORECASE,
 )
-MIN_RETRIEVAL_SCORE = 0.04
+MIN_RETRIEVAL_SCORE = 0.08
+MIN_QUERY_OVERLAP_TERMS = 2
+MIN_QUERY_COVERAGE = 0.25
+BM25_SCORE_SCALE = 2.0
 NEAR_DUPLICATE_THRESHOLD = 0.92
 
 
@@ -110,8 +113,13 @@ def _bm25_scores(
             score += idf * (frequency * (k1 + 1.0)) / denominator
         scores.append(score)
 
-    maximum = max(scores, default=0.0)
-    return [round(score / maximum, 4) if maximum > 0 else 0.0 for score in scores]
+    # Use a bounded absolute transform instead of max-normalizing within this
+    # candidate set. Max-normalization makes the strongest candidate score 1.0
+    # even when every passage is a poor match.
+    return [
+        round(score / (score + BM25_SCORE_SCALE), 4) if score > 0 else 0.0
+        for score in scores
+    ]
 
 
 def _cosine_similarity(query_tokens: list[str], doc_tokens: list[str]) -> float:
@@ -162,10 +170,29 @@ def _jaccard_similarity(left: set[str], right: set[str]) -> float:
     return len(left & right) / max(len(left | right), 1)
 
 
+def _chunk_provenance_rank(chunk: dict[str, Any]) -> tuple[int, int]:
+    """Rank duplicate chunks by evidential section quality and source completeness."""
+    source_type = chunk.get("source_type")
+    section = str(chunk.get("section") or "")
+    if source_type == EvidenceCoverage.RESULTS_SECTION or RESULT_SECTION_RE.search(section):
+        rank = 3
+    elif source_type == EvidenceCoverage.ABSTRACT or section.lower() == "abstract":
+        rank = 1
+    elif source_type == EvidenceCoverage.FULL_TEXT:
+        rank = 2
+    else:
+        rank = 0
+
+    location_completeness = sum(
+        value is not None for value in (chunk.get("page"), chunk.get("paragraph"), chunk.get("source_url"))
+    )
+    return rank, location_completeness
+
+
 def _deduplicate_chunks(chunks: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    """Remove near duplicates within a paper without collapsing separate sources."""
+    """Remove near duplicates within a paper, retaining the strongest provenance."""
     unique: list[dict[str, Any]] = []
-    token_sets_by_reference: dict[str, list[set[str]]] = {}
+    token_sets_by_reference: dict[str, list[tuple[int, set[str]]]] = {}
     for chunk in chunks:
         text = str(chunk.get("text") or "").strip()
         tokens = set(_tokenize(text))
@@ -174,16 +201,25 @@ def _deduplicate_chunks(chunks: list[dict[str, Any]]) -> list[dict[str, Any]]:
 
         reference_id = str(chunk.get("reference_id") or "")
         previous_chunks = token_sets_by_reference.setdefault(reference_id, [])
-        if any(
-            _jaccard_similarity(tokens, previous) >= NEAR_DUPLICATE_THRESHOLD
-            for previous in previous_chunks
-        ):
-            continue
+        duplicate_index: int | None = None
+        for position, (_, previous_tokens) in enumerate(previous_chunks):
+            if _jaccard_similarity(tokens, previous_tokens) >= NEAR_DUPLICATE_THRESHOLD:
+                duplicate_index = position
+                break
 
         item = dict(chunk)
         item["text"] = text
-        unique.append(item)
-        previous_chunks.append(tokens)
+        if duplicate_index is None:
+            unique_index = len(unique)
+            unique.append(item)
+            previous_chunks.append((unique_index, tokens))
+            continue
+
+        existing_index, existing_tokens = previous_chunks[duplicate_index]
+        if _chunk_provenance_rank(item) > _chunk_provenance_rank(unique[existing_index]):
+            unique[existing_index] = item
+            previous_chunks[duplicate_index] = (existing_index, tokens)
+
     return unique
 
 
@@ -293,6 +329,12 @@ def retrieve_evidence_for_claim(
     for chunk, bm25_score, doc_tokens in zip(all_chunks, bm25_scores, document_tokens):
         semantic_score = _cosine_similarity(query_tokens, doc_tokens)
         lexical_coverage = _query_coverage(query_tokens, doc_tokens)
+        shared_query_terms = len(set(query_tokens) & set(doc_tokens))
+        required_shared_terms = min(MIN_QUERY_OVERLAP_TERMS, len(set(query_tokens)))
+        # A single shared word in a long claim is not enough to call a passage
+        # relevant, even when it is the best candidate in the document.
+        if shared_query_terms < required_shared_terms or lexical_coverage < MIN_QUERY_COVERAGE:
+            continue
         section_bonus = 0.04 if chunk["source_type"] == EvidenceCoverage.RESULTS_SECTION else 0.0
         hybrid_score = min(
             1.0,
@@ -326,12 +368,16 @@ def retrieve_evidence_for_claim(
     scored_passages.sort(key=lambda passage: passage.retrieval_score, reverse=True)
     selected = _select_diverse(scored_passages, token_sets, top_k)
 
+    # RESULTS_SECTION is the more specific full-text evidence category.
+    # When both results and non-results full-text passages are selected, retain
+    # the conservative RESULTS_SECTION classification; individual passage
+    # provenance remains available on each EvidencePassage.
     coverage_rank = {
         EvidenceCoverage.NONE: 0,
         EvidenceCoverage.METADATA_ONLY: 1,
         EvidenceCoverage.ABSTRACT: 2,
-        EvidenceCoverage.RESULTS_SECTION: 3,
-        EvidenceCoverage.FULL_TEXT: 4,
+        EvidenceCoverage.FULL_TEXT: 3,
+        EvidenceCoverage.RESULTS_SECTION: 4,
     }
     selected_coverage = max(
         (passage.source_type for passage in selected),
