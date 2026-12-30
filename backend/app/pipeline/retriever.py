@@ -318,7 +318,15 @@ def retrieve_evidence_for_claim(
 
     all_chunks = _deduplicate_chunks(all_chunks)
     query_tokens = _tokenize(claim_text)
-    if not all_chunks or not query_tokens:
+    if not all_chunks:
+        # Preserve the distinction between a resolved bibliographic record and
+        # a paper for which no abstract/full-text evidence could be retrieved.
+        has_metadata = any(
+            reference.matched_title or reference.matched_doi or reference.matched_url
+            for reference in resolved_refs
+        )
+        return [], EvidenceCoverage.METADATA_ONLY if has_metadata else EvidenceCoverage.NONE
+    if not query_tokens:
         return [], EvidenceCoverage.NONE
 
     document_tokens = [_tokenize(chunk["text"]) for chunk in all_chunks]
