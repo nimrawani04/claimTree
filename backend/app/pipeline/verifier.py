@@ -108,7 +108,7 @@ def _extract_numeric_float(val_str: str) -> Optional[float]:
 def _numeric_mentions(text: str) -> list[dict[str, object]]:
     """Extract numeric assertions together with the sentence that gives them meaning."""
     pattern = re.compile(
-        r"(?<![A-Za-z])(?P<number>\d+(?:,\d{3})*(?:\.\d+)?)\s*"
+        r"(?<![A-Za-z0-9.-])(?P<number>\d+(?:,\d{3})*(?:\.\d+)?)\s*"
         r"(?P<unit>%|percent(?:age)?(?:\s+points?)?|trillion|billion|million|thousand|"
         r"bleu|days?|hours?|seconds?|milliseconds?|ms|gpus?|parameters?|params?|tokens?|x)?\b",
         re.IGNORECASE,
@@ -179,37 +179,57 @@ def _context_tokens(text: str) -> set[str]:
     return {token for token in tokens if token not in stop and len(token) > 2}
 
 
+def _leading_entity_markers(text: str) -> set[str]:
+    """Find explicit named entities near the start of a claim/evidence sentence."""
+    generic = {
+        "the", "our", "their", "this", "these", "those", "we", "they", "model",
+        "models", "system", "method", "approach", "architecture", "paper", "study",
+        "results", "result", "experiments", "experiment", "a", "an",
+    }
+    markers: set[str] = set()
+    leading = re.findall(r"[A-Za-z][A-Za-z0-9-]*", text)[:5]
+    for token in leading:
+        if token.lower() in generic:
+            continue
+        if token.isupper() or any(ch.isdigit() for ch in token):
+            markers.add(token.lower())
+        elif len(token) > 2 and token[0].isupper() and token[1:].islower():
+            markers.add(token.lower())
+    return markers
+
+
 def _numeric_context_matches(claim_context: str, evidence_context: str) -> bool:
-    """Avoid comparing numbers that belong to different metrics or datasets."""
+    """Avoid comparing numbers that belong to different metrics, datasets or subjects."""
     claim_attr = extract_structured_attributes(claim_context)
     evidence_attr = extract_structured_attributes(evidence_context)
 
     if claim_attr.metric and evidence_attr.metric and claim_attr.metric != evidence_attr.metric:
         return False
     if claim_attr.dataset and evidence_attr.dataset:
-        claim_dataset = re.sub(r"\s+", " ", claim_attr.dataset.lower()).strip()
-        evidence_dataset = re.sub(r"\s+", " ", evidence_attr.dataset.lower()).strip()
+        claim_dataset = re.sub(r"\\s+", " ", claim_attr.dataset.lower()).strip()
+        evidence_dataset = re.sub(r"\\s+", " ", evidence_attr.dataset.lower()).strip()
         if claim_dataset != evidence_dataset:
             return False
+
+    claim_entities = _leading_entity_markers(claim_context)
+    evidence_entities = _leading_entity_markers(evidence_context)
+    if claim_entities and evidence_entities and claim_entities.isdisjoint(evidence_entities):
+        return False
 
     claim_tokens = _context_tokens(claim_context)
     evidence_tokens = _context_tokens(evidence_context)
     shared = claim_tokens & evidence_tokens
 
-    # Matching dataset + metric is strong contextual evidence, but still require
-    # at least one shared non-generic token when both contexts identify a subject.
     dataset_match = bool(
         claim_attr.dataset
         and evidence_attr.dataset
-        and re.sub(r"\s+", " ", claim_attr.dataset.lower()).strip()
-        == re.sub(r"\s+", " ", evidence_attr.dataset.lower()).strip()
+        and re.sub(r"\\s+", " ", claim_attr.dataset.lower()).strip()
+        == re.sub(r"\\s+", " ", evidence_attr.dataset.lower()).strip()
     )
     metric_match = bool(claim_attr.metric and evidence_attr.metric and claim_attr.metric == evidence_attr.metric)
     if dataset_match and metric_match:
         return True
 
-    # A claim with no explicit dataset/metric can still be checked using subject
-    # terms, e.g. "GPT-3 has 175 billion parameters".
     minimum_shared = 1 if len(claim_tokens) <= 4 else 2
     overlap_ratio = len(shared) / max(len(claim_tokens), 1)
     return len(shared) >= minimum_shared and overlap_ratio >= 0.25
