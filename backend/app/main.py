@@ -18,6 +18,7 @@ from .db import (
     load_report,
 )
 from .pipeline.orchestrator import verify_pdf, verify_text
+from .pipeline.nli import nli_runtime_info
 from .pipeline.report import export_csv, export_html, export_pdf
 from .samples.sample_cases import SAMPLE_CASES
 from .schemas import DocumentListItem, ReviewerOverrideRequest, VerificationReport, VerifyTextRequest
@@ -52,6 +53,7 @@ def health() -> dict[str, Any]:
         "service": "ClaimTrace",
         "version": "0.1.0",
         "storage": get_db_diagnostics(),
+        "nli": nli_runtime_info(),
     }
 
 

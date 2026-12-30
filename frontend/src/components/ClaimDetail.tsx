@@ -41,6 +41,10 @@ export function ClaimDetail({
   }
 
   const linkedRefs = references.filter((r) => claim.reference_ids.includes(r.id))
+  const usesNliModel = claim.verifier_method.startsWith('deberta_v3_small_nli')
+  const verifierMethodLabel = usesNliModel
+    ? 'DeBERTa NLI model + structured checks'
+    : 'Structured heuristic fallback'
   const thresholdAbstained = claim.raw_verdict !== 'unverifiable' && claim.verdict_confidence < threshold
 
   const handleSaveOverride = async () => {
@@ -96,6 +100,16 @@ export function ClaimDetail({
         <div className="text-xs">
           <span className="text-[#6F7470]">Recommended action: </span>
           <span className={`font-semibold ${recAction.cls}`}>{recAction.label}</span>
+        </div>
+
+        <div className="text-xs">
+          <span className="text-[#6F7470]">Verification method: </span>
+          <span className="font-semibold text-[#3F4340]">{verifierMethodLabel}</span>
+          <span className="block text-[#7A7E7B] mt-1">
+            {usesNliModel
+              ? 'A language-inference model compared the retrieved passage with this claim. Its scores are not calibrated probabilities.'
+              : 'The optional NLI model was not used; this result relies on structured checks and heuristic fallback.'}
+          </span>
         </div>
 
         {/* Flat dual confidence strip */}

@@ -26,3 +26,16 @@ CORS_ORIGINS = [
     ).split(",")
     if origin.strip()
 ]
+
+# Optional Natural Language Inference model. Disabled by default so the MVP
+# remains lightweight; enable it explicitly after installing requirements-nli.txt.
+NLI_ENABLED = os.getenv("CLAIMTRACE_NLI_ENABLED", "false").strip().lower() in {"1", "true", "yes", "on"}
+NLI_MODEL_NAME = os.getenv("CLAIMTRACE_NLI_MODEL", "cross-encoder/nli-deberta-v3-small")
+NLI_DEVICE = os.getenv("CLAIMTRACE_NLI_DEVICE", "cpu").strip().lower()
+NLI_MAX_LENGTH = int(os.getenv("CLAIMTRACE_NLI_MAX_LENGTH", "384"))
+NLI_BATCH_SIZE = int(os.getenv("CLAIMTRACE_NLI_BATCH_SIZE", "8"))
+NLI_NUM_THREADS = int(os.getenv("CLAIMTRACE_NLI_NUM_THREADS", "2"))
+NLI_ENTAILMENT_THRESHOLD = float(os.getenv("CLAIMTRACE_NLI_ENTAILMENT_THRESHOLD", "0.72"))
+NLI_CONTRADICTION_THRESHOLD = float(os.getenv("CLAIMTRACE_NLI_CONTRADICTION_THRESHOLD", "0.72"))
+NLI_PARTIAL_THRESHOLD = float(os.getenv("CLAIMTRACE_NLI_PARTIAL_THRESHOLD", "0.52"))
+NLI_DECISION_MARGIN = float(os.getenv("CLAIMTRACE_NLI_DECISION_MARGIN", "0.15"))
