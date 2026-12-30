@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from app.pipeline.retriever import (
+    _deduplicate_chunks,
     _sentence_windows,
     build_chunks_for_reference,
     retrieve_evidence_for_claim,
@@ -191,3 +192,95 @@ def test_empty_query_and_nonpositive_top_k_return_no_evidence():
     assert no_query_coverage == EvidenceCoverage.NONE
     assert no_top_k_results == []
     assert no_top_k_coverage == EvidenceCoverage.NONE
+
+
+
+def test_one_shared_query_term_is_not_enough_to_return_a_passage():
+    reference = make_reference(
+        "paper-weak",
+        abstract="A benchmark of marine biodiversity measured coastal ecosystem changes.",
+    )
+
+    passages, coverage = retrieve_evidence_for_claim(
+        "BERT achieved 86.7 percent accuracy on the MultiNLI benchmark.",
+        [reference],
+        sections_by_ref={},
+        top_k=3,
+    )
+
+    assert passages == []
+    assert coverage == EvidenceCoverage.NONE
+
+
+def test_deduplication_keeps_results_provenance_over_earlier_introduction():
+    text = (
+        "BERT achieved 86.7 percent accuracy on MultiNLI. "
+        "The result improved the earlier baseline."
+    )
+    chunks = [
+        {
+            "id": "intro-copy",
+            "reference_id": "paper-1",
+            "section": "Introduction",
+            "source_type": EvidenceCoverage.FULL_TEXT,
+            "page": 2,
+            "paragraph": 1,
+            "text": text,
+        },
+        {
+            "id": "results-copy",
+            "reference_id": "paper-1",
+            "section": "Results",
+            "source_type": EvidenceCoverage.RESULTS_SECTION,
+            "page": 8,
+            "paragraph": 4,
+            "source_url": "https://example.org/paper.pdf",
+            "text": text,
+        },
+    ]
+
+    deduplicated = _deduplicate_chunks(chunks)
+
+    assert len(deduplicated) == 1
+    assert deduplicated[0]["id"] == "results-copy"
+    assert deduplicated[0]["section"] == "Results"
+    assert deduplicated[0]["page"] == 8
+    assert deduplicated[0]["paragraph"] == 4
+
+
+def test_mixed_results_and_general_full_text_coverage_is_conservative():
+    reference = make_reference("paper-mixed")
+    sections = {
+        reference.id: [
+            {
+                "section": "Methods",
+                "page": 4,
+                "paragraph": 2,
+                "text": (
+                    "BERT uses deep bidirectional language representations "
+                    "to understand contextual token relationships."
+                ),
+            },
+            {
+                "section": "Results",
+                "page": 9,
+                "paragraph": 3,
+                "text": (
+                    "BERT achieved 86.7 percent accuracy on MultiNLI. "
+                    "The evaluation reports the final benchmark score."
+                ),
+            },
+        ]
+    }
+
+    passages, coverage = retrieve_evidence_for_claim(
+        "BERT uses bidirectional representations and achieved 86.7 percent accuracy on MultiNLI.",
+        [reference],
+        sections,
+        top_k=2,
+    )
+
+    selected_types = {passage.source_type for passage in passages}
+    assert EvidenceCoverage.FULL_TEXT in selected_types
+    assert EvidenceCoverage.RESULTS_SECTION in selected_types
+    assert coverage == EvidenceCoverage.RESULTS_SECTION
