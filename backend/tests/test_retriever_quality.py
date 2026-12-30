@@ -3,6 +3,8 @@ from __future__ import annotations
 from app.pipeline.retriever import (
     _deduplicate_chunks,
     _sentence_windows,
+    _source_type,
+    _bm25_scores,
     build_chunks_for_reference,
     retrieve_evidence_for_claim,
 )
@@ -284,3 +286,47 @@ def test_mixed_results_and_general_full_text_coverage_is_conservative():
     assert EvidenceCoverage.FULL_TEXT in selected_types
     assert EvidenceCoverage.RESULTS_SECTION in selected_types
     assert coverage == EvidenceCoverage.RESULTS_SECTION
+
+
+
+def test_metadata_only_reference_is_not_reported_as_no_evidence():
+    reference = make_reference("metadata-paper", abstract=None)
+
+    passages, coverage = retrieve_evidence_for_claim(
+        "A claim about this paper's findings",
+        [reference],
+        sections_by_ref={},
+    )
+
+    assert passages == []
+    assert coverage == EvidenceCoverage.METADATA_ONLY
+
+
+def test_no_reference_metadata_and_no_passages_reports_none():
+    reference = make_reference("unresolved-paper", abstract=None, matched_title=None)
+    reference.matched_url = None
+
+    passages, coverage = retrieve_evidence_for_claim(
+        "A claim about a paper",
+        [reference],
+        sections_by_ref={},
+    )
+
+    assert passages == []
+    assert coverage == EvidenceCoverage.NONE
+
+
+def test_dataset_or_benchmark_heading_is_not_automatically_a_results_section():
+    assert _source_type("Benchmark Dataset") == EvidenceCoverage.FULL_TEXT
+    assert _source_type("Experimental Setup") == EvidenceCoverage.FULL_TEXT
+    assert _source_type("Results and Evaluation") == EvidenceCoverage.RESULTS_SECTION
+
+
+def test_bm25_weak_single_term_match_stays_low_in_absolute_scale():
+    scores = _bm25_scores(
+        ["bert", "achieved", "86.7", "accuracy", "multinli"],
+        [["bert"]],
+    )
+
+    assert len(scores) == 1
+    assert 0.0 < scores[0] < 0.20
