@@ -31,7 +31,7 @@ def _compute_summary(refs: list[Any], claims: list[VerifiedClaim]) -> DocumentSu
     metadata_only_count = 0
 
     for c in claims:
-        if c.evidence_coverage == EvidenceCoverage.FULL_TEXT:
+        if c.evidence_coverage in (EvidenceCoverage.FULL_TEXT, EvidenceCoverage.RESULTS_SECTION):
             full_text_count += 1
         elif c.evidence_coverage == EvidenceCoverage.ABSTRACT:
             abstract_only_count += 1
