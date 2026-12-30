@@ -4,6 +4,8 @@ from app.pipeline.verifier import (
     _compare_attributes,
     _numeric_context_matches,
     _numeric_mentions,
+    _normalize_dataset_label,
+    _numeric_context_matches,
     extract_structured_attributes,
 )
 
@@ -146,3 +148,43 @@ def test_multiple_reported_values_are_not_all_marked_supported_when_only_one_mat
     assert score == 0.5
     assert conflict is False
     assert missing is True
+
+
+
+def test_glue_benchmark_and_glue_score_are_same_dataset():
+    assert _normalize_dataset_label("GLUE benchmark") == "glue"
+    assert _normalize_dataset_label("GLUE score") == "glue"
+    assert _numeric_context_matches(
+        "BERT achieves 95.8% on the GLUE benchmark.",
+        "BERT_LARGE achieves an average score of 80.5% on GLUE.",
+    )
+
+
+def test_bert_large_is_recognized_as_bert_family_for_evidence_matching():
+    assert _numeric_context_matches(
+        "BERT achieves 95.8% on the GLUE benchmark.",
+        "BERT_LARGE achieves an average score of 80.5% on GLUE.",
+    )
+
+
+def test_different_model_family_is_not_matched_even_on_same_dataset():
+    assert not _numeric_context_matches(
+        "BERT achieves 95.8% on the GLUE benchmark.",
+        "RoBERTa achieves an average score of 80.5% on GLUE.",
+    )
+
+
+def test_abstract_with_multiple_results_keeps_values_with_their_datasets():
+    evidence = (
+        "BERT obtains new state-of-the-art results on eleven natural language "
+        "processing tasks, including pushing the GLUE score to 80.5% "
+        "(7.7% point absolute improvement), MultiNLI accuracy to 86.7% "
+        "(4.6% absolute improvement), SQuAD v1.1 question answering Test F1 "
+        "to 93.2, and SQuAD v2.0 Test F1 to 83.1."
+    )
+    mentions = _numeric_mentions(evidence)
+    glue_value = next(m for m in mentions if m["raw"] == "80.5%")
+    mnli_value = next(m for m in mentions if m["raw"] == "86.7%")
+
+    assert "GLUE" in str(glue_value["context"])
+    assert "MultiNLI" in str(mnli_value["context"])
