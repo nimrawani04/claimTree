@@ -196,21 +196,27 @@ def _context_tokens(text: str) -> set[str]:
 
 
 def _leading_entity_markers(text: str) -> set[str]:
-    """Find explicit named entities near the start of a claim/evidence sentence."""
+    """Find model/dataset identifiers without mistaking sentence starters for entities."""
     generic = {
         "the", "our", "their", "this", "these", "those", "we", "they", "model",
         "models", "system", "method", "approach", "architecture", "paper", "study",
-        "results", "result", "experiments", "experiment", "a", "an",
+        "results", "result", "experiments", "experiment", "a", "an", "building",
+        "however", "therefore", "moreover", "furthermore",
     }
+    tokens = re.findall(r"[A-Za-z][A-Za-z0-9_-]*", text)
     markers: set[str] = set()
-    leading = re.findall(r"[A-Za-z][A-Za-z0-9-]*", text)[:5]
-    for token in leading:
-        if token.lower() in generic:
+    for index, token in enumerate(tokens):
+        lower = token.lower()
+        if lower in generic:
             continue
-        if token.isupper() or any(ch.isdigit() for ch in token):
-            markers.add(token.lower())
-        elif len(token) > 2 and token[0].isupper() and token[1:].islower():
-            markers.add(token.lower())
+        # Acronyms and versioned names are strong subject identifiers anywhere
+        # in a sentence (BERT, GPT-3, BERT_LARGE).
+        if token.isupper() or any(ch.isdigit() for ch in token) or "_" in token:
+            markers.add(lower)
+        # Title-case names are useful after the sentence-initial token, but
+        # ordinary sentence starters are deliberately excluded.
+        elif index > 0 and len(token) > 2 and token[0].isupper() and token[1:].islower():
+            markers.add(lower)
     return markers
 
 
