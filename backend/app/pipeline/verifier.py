@@ -213,11 +213,6 @@ def _numeric_context_matches(claim_context: str, evidence_context: str) -> bool:
         if claim_dataset != evidence_dataset:
             return False
 
-    claim_entities = _leading_entity_markers(claim_context)
-    evidence_entities = _leading_entity_markers(evidence_context)
-    if claim_entities and evidence_entities and claim_entities.isdisjoint(evidence_entities):
-        return False
-
     claim_tokens = _context_tokens(claim_context)
     evidence_tokens = _context_tokens(evidence_context)
     shared = claim_tokens & evidence_tokens
@@ -229,6 +224,32 @@ def _numeric_context_matches(claim_context: str, evidence_context: str) -> bool:
         == re.sub(r"\s+", " ", evidence_attr.dataset.lower()).strip()
     )
     metric_match = bool(claim_attr.metric and evidence_attr.metric and claim_attr.metric == evidence_attr.metric)
+
+    # Dataset/metric labels are not model or method identities. Remove them
+    # before comparing leading named entities (e.g. WMT must not clash with
+    # Transformer merely because the results sentence starts with the dataset).
+    claim_entities = _leading_entity_markers(claim_context)
+    evidence_entities = _leading_entity_markers(evidence_context)
+    if claim_attr.dataset:
+        dataset_terms = _context_tokens(claim_attr.dataset)
+        claim_entities -= dataset_terms
+        evidence_entities -= dataset_terms
+    if evidence_attr.dataset:
+        dataset_terms = _context_tokens(evidence_attr.dataset)
+        claim_entities -= dataset_terms
+        evidence_entities -= dataset_terms
+    if claim_attr.metric:
+        metric_token = claim_attr.metric.lower().replace(" score", "")
+        claim_entities.discard(metric_token)
+        evidence_entities.discard(metric_token)
+    if evidence_attr.metric:
+        metric_token = evidence_attr.metric.lower().replace(" score", "")
+        claim_entities.discard(metric_token)
+        evidence_entities.discard(metric_token)
+
+    if claim_entities and evidence_entities and claim_entities.isdisjoint(evidence_entities):
+        return False
+
     if dataset_match and metric_match:
         return True
 
