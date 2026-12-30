@@ -237,8 +237,8 @@ def _normalize_dataset_label(value: Optional[str]) -> str:
     """Normalize common dataset label variants without merging distinct datasets."""
     if not value:
         return ""
-    normalized = re.sub(r"\\s+", " ", value.lower()).strip()
-    normalized = re.sub(r"\\b(benchmark|dataset|score)\\b", "", normalized)
+    normalized = re.sub(r"\s+", " ", value.lower()).strip()
+    normalized = re.sub(r"\b(benchmark|dataset|score)\b", "", normalized)
     normalized = re.sub(r"\\s+", " ", normalized).strip()
     aliases = {
         "glue": "glue",
