@@ -220,6 +220,21 @@ def _leading_entity_markers(text: str) -> set[str]:
     return markers
 
 
+def _normalize_dataset_label(value: Optional[str]) -> str:
+    """Normalize common dataset label variants without merging distinct datasets."""
+    if not value:
+        return ""
+    normalized = re.sub(r"\\s+", " ", value.lower()).strip()
+    normalized = re.sub(r"\\b(benchmark|dataset|score)\\b", "", normalized)
+    normalized = re.sub(r"\\s+", " ", normalized).strip()
+    aliases = {
+        "glue": "glue",
+        "the glue": "glue",
+        "multi nli": "multinli",
+    }
+    return aliases.get(normalized, normalized)
+
+
 def _numeric_context_matches(claim_context: str, evidence_context: str) -> bool:
     """Avoid comparing numbers that belong to different metrics, datasets or subjects."""
     claim_attr = extract_structured_attributes(claim_context)
