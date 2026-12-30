@@ -6,6 +6,7 @@ import uuid
 from typing import Any, Literal
 
 from ..db import save_report
+from ..config import NLI_ENABLED, NLI_MODEL_NAME
 from ..schemas import (
     DocumentSummary,
     EvidenceCoverage,
@@ -23,6 +24,7 @@ from .extractor import (
 from .resolver import resolve_reference
 from .retriever import retrieve_evidence_for_claim
 from .verifier import verify_claim
+from .nli import nli_runtime_info
 
 
 def _compute_summary(refs: list[Any], claims: list[VerifiedClaim]) -> DocumentSummary:
@@ -111,13 +113,19 @@ async def run_verification_pipeline(
                 ext_claim.claim_text, linked_refs, sections_by_ref, top_k=3
             )
 
-        verified = verify_claim(
-            extracted=ext_claim,
-            resolved_refs=linked_refs,
-            evidence_passages=passages,
-            coverage=coverage,
-            abstention_threshold=abstention_threshold,
-        )
+        verify_kwargs = {
+            "extracted": ext_claim,
+            "resolved_refs": linked_refs,
+            "evidence_passages": passages,
+            "coverage": coverage,
+            "abstention_threshold": abstention_threshold,
+        }
+        if NLI_ENABLED:
+            # Model inference is synchronous CPU/GPU work; keep it off FastAPI's
+            # event loop so a long document does not block unrelated requests.
+            verified = await asyncio.to_thread(verify_claim, **verify_kwargs)
+        else:
+            verified = verify_claim(**verify_kwargs)
         verified_claims.append(verified)
 
     summary = _compute_summary(resolved_refs, verified_claims)
@@ -125,6 +133,31 @@ async def run_verification_pipeline(
 
     databases = ["Crossref", "OpenAlex", "Semantic Scholar"] if use_live_apis else []
     databases.append("Local Curated Corpus (demo/fallback)")
+
+    nli_info = nli_runtime_info()
+    if nli_info["loaded"]:
+        verifier_model_description = f"DeBERTa-v3-small NLI cross-encoder ({NLI_MODEL_NAME}) + structured rules"
+    elif NLI_ENABLED and nli_info["load_error"]:
+        verifier_model_description = "Structured heuristic fallback (optional NLI model unavailable)"
+    elif NLI_ENABLED:
+        verifier_model_description = "Optional DeBERTa NLI enabled (lazy load; no eligible claim invoked it yet)"
+    else:
+        verifier_model_description = "Structured scientific attribute + heuristic verifier (NLI model disabled)"
+
+    limitations = [
+        "Confidence scores are uncalibrated experimental heuristics, not statistically calibrated probabilities.",
+        "An 'Unverifiable' verdict indicates insufficient accessible evidence, not that a claim is false.",
+        "A 'Not found' reference is not definitive proof of fabrication; obscure or new works may be unindexed.",
+        "Automated verification results should always be reviewed by a human before high-stakes decisions.",
+    ]
+    if nli_info["loaded"]:
+        limitations.append(
+            "The general-domain SNLI/MultiNLI model is not calibrated on scientific citation claims; its scores require domain-specific evaluation."
+        )
+    if NLI_ENABLED and nli_info["load_error"]:
+        limitations.append(
+            "The optional NLI model could not be loaded; the affected claims used the structured heuristic fallback."
+        )
 
     report = VerificationReport(
         document_id=str(uuid.uuid4())[:12],
@@ -141,14 +174,9 @@ async def run_verification_pipeline(
             "Regex + Heuristic Atomic Claim Extractor",
             "Fuzzy Bibliographic Matcher (0.50T + 0.25A + 0.15Y + 0.10D)",
             "Hybrid BM25 + Character-Ngram Cosine Retriever",
-            "Structured Scientific Attribute & NLI-Heuristic Verifier",
+            verifier_model_description,
         ],
-        limitations=[
-            "Confidence scores are uncalibrated experimental heuristics, not statistically calibrated probabilities.",
-            "An 'Unverifiable' verdict indicates insufficient accessible evidence, not that a claim is false.",
-            "A 'Not found' reference is not definitive proof of fabrication; obscure or new works may be unindexed.",
-            "Automated verification results should always be reviewed by a human before high-stakes decisions.",
-        ],
+        limitations=limitations,
         processing_time_ms=elapsed_ms,
     )
 
