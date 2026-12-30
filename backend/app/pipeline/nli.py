@@ -135,8 +135,12 @@ def _load_model() -> tuple[Any, Any, Any, str, dict[str, int]]:
             torch.set_num_threads(max(1, NLI_NUM_THREADS))
 
             indices = label_indices_from_config(getattr(model.config, "id2label", None))
-            if max(indices.values()) >= int(getattr(model.config, "num_labels", 3)):
-                raise RuntimeError("The configured NLI model does not expose three compatible labels.")
+            num_labels = int(getattr(model.config, "num_labels", 3))
+            if num_labels != 3 or set(indices.values()) != {0, 1, 2}:
+                raise RuntimeError(
+                    "The configured NLI model must expose exactly three classes "
+                    "with indexes 0, 1, and 2 (contradiction, entailment, neutral)."
+                )
 
             _TOKENIZER, _MODEL, _TORCH = tokenizer, model, torch
             _DEVICE, _LABEL_INDICES = device, indices
@@ -157,6 +161,10 @@ def predict_nli_pairs(
         return None
 
     try:
+        # Avoid retrying and re-logging a permanent load failure for every claim.
+        with _MODEL_LOCK:
+            if _LOAD_ERROR:
+                return None
         tokenizer, model, torch, device, indices = _load_model()
         output: list[dict[str, float]] = []
         for start in range(0, len(premise_hypothesis_pairs), max(1, NLI_BATCH_SIZE)):
