@@ -3,6 +3,12 @@ from __future__ import annotations
 import re
 from typing import Optional
 
+from ..config import (
+    NLI_CONTRADICTION_THRESHOLD,
+    NLI_DECISION_MARGIN,
+    NLI_ENTAILMENT_THRESHOLD,
+    NLI_PARTIAL_THRESHOLD,
+)
 from ..schemas import (
     AttributeComparisonRow,
     EvidenceCoverage,
@@ -16,6 +22,7 @@ from ..schemas import (
     VerifiedClaim,
 )
 from .extractor import ExtractedClaim
+from .nli import predict_claim_against_passages
 
 METRIC_KEYWORDS = [
     ("bleu", "BLEU"),
@@ -601,28 +608,45 @@ def verify_claim(
     }
     cov_score = coverage_score_map.get(coverage, 0.3)
 
-    # Compute NLI-like probabilities
+    # Run a real NLI cross-encoder when the optional model is enabled and available.
+    # A failure to load/infer returns None and deliberately falls back to the existing
+    # structured heuristics; the method field makes that fallback visible in the report.
     overgeneralized = bool(claim_attr.generalization_terms and not ev_attr.generalization_terms)
-    if has_conflict:
-        entail, contra, neut = 0.08, 0.84, 0.08
-    elif missing_numeric and coverage == EvidenceCoverage.ABSTRACT:
-        entail, contra, neut = 0.16, 0.10, 0.74
-    elif missing_numeric and stem_overlap >= 0.35:
-        entail, contra, neut = 0.44, 0.14, 0.42
-    elif missing_numeric:
-        entail, contra, neut = 0.22, 0.10, 0.68
-    elif overgeneralized and stem_overlap >= 0.35:
-        entail, contra, neut = 0.56, 0.16, 0.28
-    elif stem_overlap >= 0.45 and numeric_score >= 0.75:
-        entail, contra, neut = 0.84, 0.04, 0.12
-    elif stem_overlap >= 0.28:
-        entail, contra, neut = 0.58, 0.08, 0.34
+    model_scores = predict_claim_against_passages(extracted.claim_text, evidence_passages)
+    if model_scores is not None:
+        entail = float(model_scores["entailment"])
+        contra = float(model_scores["contradiction"])
+        neut = float(model_scores["neutral"])
+        verifier_method = "deberta_v3_small_nli+structured_rules"
     else:
-        entail, contra, neut = 0.20, 0.12, 0.68
+        # Lightweight fallback for default installations without the optional ML extra.
+        if has_conflict:
+            entail, contra, neut = 0.08, 0.84, 0.08
+        elif missing_numeric and coverage == EvidenceCoverage.ABSTRACT:
+            entail, contra, neut = 0.16, 0.10, 0.74
+        elif missing_numeric and stem_overlap >= 0.35:
+            entail, contra, neut = 0.44, 0.14, 0.42
+        elif missing_numeric:
+            entail, contra, neut = 0.22, 0.10, 0.68
+        elif overgeneralized and stem_overlap >= 0.35:
+            entail, contra, neut = 0.56, 0.16, 0.28
+        elif stem_overlap >= 0.45 and numeric_score >= 0.75:
+            entail, contra, neut = 0.84, 0.04, 0.12
+        elif stem_overlap >= 0.28:
+            entail, contra, neut = 0.58, 0.08, 0.34
+        else:
+            entail, contra, neut = 0.20, 0.12, 0.68
+        verifier_method = "hybrid_structured_heuristic"
 
-    nli = NLIScores(entailment=round(entail, 3), contradiction=round(contra, 3), neutral=round(neut, 3))
+    nli = NLIScores(
+        entailment=round(entail, 3),
+        contradiction=round(contra, 3),
+        neutral=round(neut, 3),
+    )
 
-    # Determine raw verdict
+    # Deterministic scientific checks take precedence over NLI. The model evaluates
+    # semantic premise/hypothesis relationships; the explicit numeric checks remain
+    # the stronger guard for extracted quantitative assertions.
     if has_conflict:
         raw_verdict = SupportVerdict.UNSUPPORTED
         explanation = (
@@ -643,13 +667,54 @@ def verify_claim(
             "quantitative figure stated by the writer."
         )
         action = "revise"
+    elif missing_numeric:
+        raw_verdict = SupportVerdict.UNVERIFIABLE
+        explanation = (
+            "The claim contains a quantitative assertion that could not be matched to a value in the retrieved evidence."
+        )
+        action = "disclose_uncertainty"
     elif overgeneralized and stem_overlap >= 0.35:
         raw_verdict = SupportVerdict.PARTIALLY_SUPPORTED
         explanation = (
-            "The evidence supports improvements on specific evaluated tasks, but the claim generalizes more broadly "
+            "The evidence supports findings on specific evaluated tasks, but the claim generalizes more broadly "
             "than the reported results."
         )
         action = "revise"
+    elif model_scores is not None and (
+        contra >= NLI_CONTRADICTION_THRESHOLD
+        and contra >= entail + NLI_DECISION_MARGIN
+    ):
+        raw_verdict = SupportVerdict.UNSUPPORTED
+        explanation = (
+            "The NLI model found that the retrieved evidence contradicts the claim. "
+            "Review the cited passage and surrounding context before making a final decision."
+        )
+        action = "revise"
+    elif model_scores is not None and (
+        entail >= NLI_ENTAILMENT_THRESHOLD
+        and entail >= contra + NLI_DECISION_MARGIN
+        and numeric_score >= 0.75
+    ):
+        raw_verdict = SupportVerdict.SUPPORTED
+        explanation = (
+            "The NLI model found that the retrieved evidence supports the claim, and the extracted "
+            "quantitative attributes show no detected conflict."
+        )
+        action = "keep"
+    elif model_scores is not None and entail >= NLI_PARTIAL_THRESHOLD and entail > contra:
+        raw_verdict = SupportVerdict.PARTIALLY_SUPPORTED
+        explanation = (
+            "The NLI model found partial semantic support, but the evidence does not establish the claim strongly enough "
+            "for a supported verdict."
+        )
+        action = "revise"
+    elif model_scores is not None:
+        raw_verdict = SupportVerdict.UNVERIFIABLE
+        explanation = (
+            "The NLI model did not find sufficiently strong entailment or contradiction in the retrieved evidence. "
+            "The available passages are inconclusive."
+        )
+        action = "disclose_uncertainty"
     elif entail >= 0.72 and numeric_score >= 0.75:
         raw_verdict = SupportVerdict.SUPPORTED
         explanation = (
@@ -731,4 +796,5 @@ def verify_claim(
         evidence_attributes=ev_attr,
         attribute_comparison=comp_rows,
         evidence_passages=evidence_passages,
+        verifier_method=verifier_method,
     )
