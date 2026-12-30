@@ -171,12 +171,22 @@ def _numeric_mentions(text: str) -> list[dict[str, object]]:
                 elif unit in {"token", "tokens"}:
                     unit = "tokens"
 
+                # Prefer the nearest comma-delimited scientific result phrase.
+                # Abstracts often list several benchmarks in one sentence:
+                # "... GLUE score to 80.5%, MultiNLI accuracy to 86.7% ..."
+                # The local phrase prevents those two metrics from contaminating
+                # one another during numeric comparison.
+                local_start = max(clause.rfind(",", 0, match.start()), clause.rfind(";", 0, match.start())) + 1
+                local_context = clause[local_start:].strip()
+                if clause_index and subject_prefix and not _leading_entity_markers(local_context):
+                    local_context = f"{subject_prefix} {local_context}"
+
                 mentions.append(
                     {
                         "value": value * multiplier,
                         "unit": unit or None,
                         "raw": match.group(0).strip(),
-                        "context": clause,
+                        "context": local_context,
                     }
                 )
     return mentions
