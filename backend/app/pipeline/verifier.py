@@ -222,7 +222,10 @@ def _leading_entity_markers(text: str) -> set[str]:
         # Acronyms and versioned names are strong subject identifiers anywhere
         # in a sentence (BERT, GPT-3, BERT_LARGE).
         if token.isupper() or any(ch.isdigit() for ch in token) or "_" in token:
-            markers.add(lower)
+            # Benchmark/model variants such as BERT_LARGE retain the base
+            # model identity for claim-to-paper evidence alignment.
+            base_identifier = lower.split("_", 1)[0]
+            markers.add(base_identifier)
         # Title-case names are useful after the sentence-initial token, but
         # ordinary sentence starters are deliberately excluded.
         elif index > 0 and len(token) > 2 and token[0].isupper() and token[1:].islower():
