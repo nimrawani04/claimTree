@@ -136,49 +136,49 @@ def _numeric_mentions(text: str) -> list[dict[str, object]]:
             if clause_index and subject_prefix and not _leading_entity_markers(clause):
                 clause = f"{subject_prefix} {clause}"
             for match in pattern.finditer(clause):
-            raw_number = match.group("number").replace(",", "")
-            value = float(raw_number)
-            raw_unit = (match.group("unit") or "").lower().strip()
-            if not raw_unit and value.is_integer() and 1900 <= value <= 2030:
-                continue
+                raw_number = match.group("number").replace(",", "")
+                value = float(raw_number)
+                raw_unit = (match.group("unit") or "").lower().strip()
+                if not raw_unit and value.is_integer() and 1900 <= value <= 2030:
+                    continue
 
-            unit = raw_unit
-            multiplier = 1.0
-            if unit in {"percent", "percentage", "%"}:
-                unit = "%"
-            elif unit in {"percent point", "percent points", "percentage point", "percentage points"}:
-                unit = "percentage_points"
-            elif unit in {"trillion"}:
-                multiplier, unit = 1_000_000_000_000.0, "scaled_count"
-            elif unit in {"billion"}:
-                multiplier, unit = 1_000_000_000.0, "scaled_count"
-            elif unit in {"million"}:
-                multiplier, unit = 1_000_000.0, "scaled_count"
-            elif unit in {"thousand"}:
-                multiplier, unit = 1_000.0, "scaled_count"
-            elif unit in {"day", "days"}:
-                unit = "days"
-            elif unit in {"hour", "hours"}:
-                unit = "hours"
-            elif unit in {"second", "seconds"}:
-                unit = "seconds"
-            elif unit in {"millisecond", "milliseconds", "ms"}:
-                unit = "milliseconds"
-            elif unit in {"gpu", "gpus"}:
-                unit = "gpus"
-            elif unit in {"parameter", "parameters", "param", "params"}:
-                unit = "parameters"
-            elif unit in {"token", "tokens"}:
-                unit = "tokens"
+                unit = raw_unit
+                multiplier = 1.0
+                if unit in {"percent", "percentage", "%"}:
+                    unit = "%"
+                elif unit in {"percent point", "percent points", "percentage point", "percentage points"}:
+                    unit = "percentage_points"
+                elif unit in {"trillion"}:
+                    multiplier, unit = 1_000_000_000_000.0, "scaled_count"
+                elif unit in {"billion"}:
+                    multiplier, unit = 1_000_000_000.0, "scaled_count"
+                elif unit in {"million"}:
+                    multiplier, unit = 1_000_000.0, "scaled_count"
+                elif unit in {"thousand"}:
+                    multiplier, unit = 1_000.0, "scaled_count"
+                elif unit in {"day", "days"}:
+                    unit = "days"
+                elif unit in {"hour", "hours"}:
+                    unit = "hours"
+                elif unit in {"second", "seconds"}:
+                    unit = "seconds"
+                elif unit in {"millisecond", "milliseconds", "ms"}:
+                    unit = "milliseconds"
+                elif unit in {"gpu", "gpus"}:
+                    unit = "gpus"
+                elif unit in {"parameter", "parameters", "param", "params"}:
+                    unit = "parameters"
+                elif unit in {"token", "tokens"}:
+                    unit = "tokens"
 
-            mentions.append(
-                {
-                    "value": value * multiplier,
-                    "unit": unit or None,
-                    "raw": match.group(0).strip(),
-                    "context": clause,
-                }
-            )
+                mentions.append(
+                    {
+                        "value": value * multiplier,
+                        "unit": unit or None,
+                        "raw": match.group(0).strip(),
+                        "context": clause,
+                    }
+                )
     return mentions
 
 
