@@ -121,7 +121,21 @@ def _numeric_mentions(text: str) -> list[dict[str, object]]:
     ]
     mentions: list[dict[str, object]] = []
     for sentence in sentences:
-        for match in pattern.finditer(sentence):
+        # Split compound assertions so each value retains its own metric/dataset.
+        # Carry the subject into a following numeric clause when the author omits it:
+        # "BERT scores 80.5% on GLUE and 86.7% on MultiNLI".
+        subject_match = re.match(
+            r"^\s*((?:The\s+)?[A-Z][A-Za-z0-9_-]*(?:\s+[a-z][A-Za-z0-9_-]*)?)\s+"
+            r"(?=(?:achieves?|achieved|scores?|scored|contains?|has|reaches?|reached|"
+            r"obtains?|obtained|reports?|reported|records?|recorded|was|is)\b)",
+            sentence,
+        )
+        subject_prefix = subject_match.group(1).strip() if subject_match else ""
+        clauses = re.split(r"\s+(?:and|whereas|while)\s+(?=\d)", sentence, flags=re.IGNORECASE)
+        for clause_index, clause in enumerate(clauses):
+            if clause_index and subject_prefix and not _leading_entity_markers(clause):
+                clause = f"{subject_prefix} {clause}"
+            for match in pattern.finditer(clause):
             raw_number = match.group("number").replace(",", "")
             value = float(raw_number)
             raw_unit = (match.group("unit") or "").lower().strip()
@@ -162,7 +176,7 @@ def _numeric_mentions(text: str) -> list[dict[str, object]]:
                     "value": value * multiplier,
                     "unit": unit or None,
                     "raw": match.group(0).strip(),
-                    "context": sentence,
+                    "context": clause,
                 }
             )
     return mentions
