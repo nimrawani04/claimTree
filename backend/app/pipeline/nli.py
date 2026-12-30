@@ -171,17 +171,21 @@ def predict_nli_pairs(
             batch = premise_hypothesis_pairs[start : start + max(1, NLI_BATCH_SIZE)]
             premises = [premise for premise, _ in batch]
             hypotheses = [hypothesis for _, hypothesis in batch]
-            encoded = tokenizer(
-                premises,
-                hypotheses,
-                padding=True,
-                truncation=True,
-                max_length=NLI_MAX_LENGTH,
-                return_tensors="pt",
-            )
-            encoded = {key: value.to(device) for key, value in encoded.items()}
-            with _MODEL_LOCK, torch.inference_mode():
-                logits = model(**encoded).logits.detach().cpu().tolist()
+            # The tokenizer and model are shared by concurrent FastAPI requests.
+            # Guard both encoding and inference so shared mutable state is never
+            # accessed concurrently.
+            with _MODEL_LOCK:
+                encoded = tokenizer(
+                    premises,
+                    hypotheses,
+                    padding=True,
+                    truncation=True,
+                    max_length=NLI_MAX_LENGTH,
+                    return_tensors="pt",
+                )
+                encoded = {key: value.to(device) for key, value in encoded.items()}
+                with torch.inference_mode():
+                    logits = model(**encoded).logits.detach().cpu().tolist()
             output.extend(
                 probabilities_from_logits(row, {index: label for label, index in indices.items()})
                 for row in logits
