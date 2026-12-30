@@ -109,8 +109,8 @@ def _numeric_mentions(text: str) -> list[dict[str, object]]:
     """Extract numeric assertions together with the sentence that gives them meaning."""
     pattern = re.compile(
         r"(?<![A-Za-z0-9.-])(?P<number>\d+(?:,\d{3})*(?:\.\d+)?)\s*"
-        r"(?P<unit>%|percent(?:age)?(?:\s+points?)?|trillion|billion|million|thousand|"
-        r"bleu|days?|hours?|seconds?|milliseconds?|ms|gpus?|parameters?|params?|tokens?|x)?\b",
+        r"(?P<unit>percentage\s+points?|percent\s+points?|%|percent(?:age)?|trillion|billion|million|thousand|"
+        r"bleu|days?|hours?|seconds?|milliseconds?|ms|gpus?|parameters?|params?|tokens?|x)?(?![A-Za-z])",
         re.IGNORECASE,
     )
     sentences = [
@@ -130,8 +130,10 @@ def _numeric_mentions(text: str) -> list[dict[str, object]]:
 
             unit = raw_unit
             multiplier = 1.0
-            if unit in {"percent", "percentage", "percent point", "percentage point", "%"}:
+            if unit in {"percent", "percentage", "%"}:
                 unit = "%"
+            elif unit in {"percent point", "percent points", "percentage point", "percentage points"}:
+                unit = "percentage_points"
             elif unit in {"trillion"}:
                 multiplier, unit = 1_000_000_000_000.0, "scaled_count"
             elif unit in {"billion"}:
