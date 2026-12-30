@@ -105,6 +105,216 @@ def _extract_numeric_float(val_str: str) -> Optional[float]:
     return float(m.group(1)) if m else None
 
 
+def _numeric_mentions(text: str) -> list[dict[str, object]]:
+    """Extract numeric assertions together with the sentence that gives them meaning."""
+    pattern = re.compile(
+        r"(?<![A-Za-z0-9.-])(?P<number>\d+(?:,\d{3})*(?:\.\d+)?)\s*"
+        r"(?P<unit>percentage\s+points?|percent\s+points?|%|percent(?:age)?|trillion|billion|million|thousand|"
+        r"bleu|days?|hours?|seconds?|milliseconds?|ms|gpus?|parameters?|params?|tokens?|x)?(?![A-Za-z])",
+        re.IGNORECASE,
+    )
+    sentences = [
+        part.strip()
+        for block in re.split(r"[\r\n]+", text)
+        for part in re.split(r"(?<=[.!?])\s+", block)
+        if part.strip()
+    ]
+    mentions: list[dict[str, object]] = []
+    for sentence in sentences:
+        # Split compound assertions so each value retains its own metric/dataset.
+        # Carry the subject into a following numeric clause when the author omits it:
+        # "BERT scores 80.5% on GLUE and 86.7% on MultiNLI".
+        subject_match = re.match(
+            r"^\s*((?:The\s+)?[A-Z][A-Za-z0-9_-]*(?:\s+[a-z][A-Za-z0-9_-]*)?)\s+"
+            r"(?=(?:achieves?|achieved|scores?|scored|contains?|has|reaches?|reached|"
+            r"obtains?|obtained|reports?|reported|records?|recorded|was|is)\b)",
+            sentence,
+        )
+        subject_prefix = subject_match.group(1).strip() if subject_match else ""
+        clauses = re.split(r"\s+(?:and|whereas|while)\s+(?=\d)", sentence, flags=re.IGNORECASE)
+        for clause_index, clause in enumerate(clauses):
+            if clause_index and subject_prefix and not _leading_entity_markers(clause):
+                clause = f"{subject_prefix} {clause}"
+            for match in pattern.finditer(clause):
+                raw_number = match.group("number").replace(",", "")
+                value = float(raw_number)
+                raw_unit = (match.group("unit") or "").lower().strip()
+                if not raw_unit and value.is_integer() and 1900 <= value <= 2030:
+                    continue
+
+                unit = raw_unit
+                multiplier = 1.0
+                if unit in {"percent", "percentage", "%"}:
+                    unit = "%"
+                elif unit in {"percent point", "percent points", "percentage point", "percentage points"}:
+                    unit = "percentage_points"
+                elif unit in {"trillion"}:
+                    multiplier, unit = 1_000_000_000_000.0, "scaled_count"
+                elif unit in {"billion"}:
+                    multiplier, unit = 1_000_000_000.0, "scaled_count"
+                elif unit in {"million"}:
+                    multiplier, unit = 1_000_000.0, "scaled_count"
+                elif unit in {"thousand"}:
+                    multiplier, unit = 1_000.0, "scaled_count"
+                elif unit in {"day", "days"}:
+                    unit = "days"
+                elif unit in {"hour", "hours"}:
+                    unit = "hours"
+                elif unit in {"second", "seconds"}:
+                    unit = "seconds"
+                elif unit in {"millisecond", "milliseconds", "ms"}:
+                    unit = "milliseconds"
+                elif unit in {"gpu", "gpus"}:
+                    unit = "gpus"
+                elif unit in {"parameter", "parameters", "param", "params"}:
+                    unit = "parameters"
+                elif unit in {"token", "tokens"}:
+                    unit = "tokens"
+
+                # Prefer the nearest comma-delimited scientific result phrase.
+                # Abstracts often list several benchmarks in one sentence:
+                # "... GLUE score to 80.5%, MultiNLI accuracy to 86.7% ..."
+                # The local phrase prevents those two metrics from contaminating
+                # one another during numeric comparison.
+                local_start = max(clause.rfind(",", 0, match.start()), clause.rfind(";", 0, match.start())) + 1
+                local_context = clause[local_start:].strip()
+                if clause_index and subject_prefix and not _leading_entity_markers(local_context):
+                    local_context = f"{subject_prefix} {local_context}"
+
+                mentions.append(
+                    {
+                        "value": value * multiplier,
+                        "unit": unit or None,
+                        "raw": match.group(0).strip(),
+                        "context": local_context,
+                    }
+                )
+    return mentions
+
+
+def _context_tokens(text: str) -> set[str]:
+    stop = {
+        "the", "a", "an", "of", "to", "in", "for", "on", "with", "by", "from", "and",
+        "or", "is", "are", "was", "were", "be", "been", "being", "that", "this", "as",
+        "achieve", "achieves", "achieved", "obtain", "obtains", "obtained", "report",
+        "reports", "reported", "show", "shows", "showed", "score", "scores", "result",
+        "results", "using", "used", "model", "models", "task", "tasks", "benchmark",
+        "benchmarks", "approximately", "about", "around",
+    }
+    tokens = re.findall(r"[a-z]+(?:-\d+)?", text.lower())
+    return {token for token in tokens if token not in stop and len(token) > 2}
+
+
+def _leading_entity_markers(text: str) -> set[str]:
+    """Find model/dataset identifiers without mistaking sentence starters for entities."""
+    generic = {
+        "the", "our", "their", "this", "these", "those", "we", "they", "model",
+        "models", "system", "method", "approach", "architecture", "paper", "study",
+        "results", "result", "experiments", "experiment", "a", "an", "building",
+        "however", "therefore", "moreover", "furthermore",
+    }
+    tokens = re.findall(r"[A-Za-z][A-Za-z0-9_-]*", text)
+    markers: set[str] = set()
+    for index, token in enumerate(tokens):
+        lower = token.lower()
+        if lower in generic:
+            continue
+        # Acronyms and versioned names are strong subject identifiers anywhere
+        # in a sentence (BERT, GPT-3, BERT_LARGE).
+        if token.isupper() or any(ch.isdigit() for ch in token) or "_" in token:
+            # Benchmark/model variants such as BERT_LARGE retain the base
+            # model identity for claim-to-paper evidence alignment.
+            base_identifier = lower.split("_", 1)[0]
+            markers.add(base_identifier)
+        # Title-case names are useful after the sentence-initial token, but
+        # ordinary sentence starters are deliberately excluded.
+        elif (
+            len(token) > 2
+            and token[0].isupper()
+            and (
+                index > 0 and token[1:].islower()
+                or any(char.isupper() for char in token[1:])
+            )
+        ):
+            # Mixed-case names such as RoBERTa are identifiers even at the
+            # start of a sentence; ordinary words such as "On" are not.
+            markers.add(lower)
+    return markers
+
+
+def _normalize_dataset_label(value: Optional[str]) -> str:
+    """Normalize common dataset label variants without merging distinct datasets."""
+    if not value:
+        return ""
+    normalized = re.sub(r"\s+", " ", value.lower()).strip()
+    normalized = re.sub(r"\b(benchmark|dataset|score)\b", "", normalized)
+    normalized = re.sub(r"\s+", " ", normalized).strip()
+    aliases = {
+        "glue": "glue",
+        "the glue": "glue",
+        "multi nli": "multinli",
+    }
+    return aliases.get(normalized, normalized)
+
+
+def _numeric_context_matches(claim_context: str, evidence_context: str) -> bool:
+    """Avoid comparing numbers that belong to different metrics, datasets or subjects."""
+    claim_attr = extract_structured_attributes(claim_context)
+    evidence_attr = extract_structured_attributes(evidence_context)
+
+    if claim_attr.metric and evidence_attr.metric and claim_attr.metric != evidence_attr.metric:
+        return False
+    if claim_attr.dataset and evidence_attr.dataset:
+        claim_dataset = _normalize_dataset_label(claim_attr.dataset)
+        evidence_dataset = _normalize_dataset_label(evidence_attr.dataset)
+        if claim_dataset != evidence_dataset:
+            return False
+
+    claim_tokens = _context_tokens(claim_context)
+    evidence_tokens = _context_tokens(evidence_context)
+    shared = claim_tokens & evidence_tokens
+
+    dataset_match = bool(
+        claim_attr.dataset
+        and evidence_attr.dataset
+        and _normalize_dataset_label(claim_attr.dataset)
+        == _normalize_dataset_label(evidence_attr.dataset)
+    )
+    metric_match = bool(claim_attr.metric and evidence_attr.metric and claim_attr.metric == evidence_attr.metric)
+
+    # Dataset/metric labels are not model or method identities. Remove them
+    # before comparing leading named entities (e.g. WMT must not clash with
+    # Transformer merely because the results sentence starts with the dataset).
+    claim_entities = _leading_entity_markers(claim_context)
+    evidence_entities = _leading_entity_markers(evidence_context)
+    if claim_attr.dataset:
+        dataset_terms = _context_tokens(claim_attr.dataset)
+        claim_entities -= dataset_terms
+        evidence_entities -= dataset_terms
+    if evidence_attr.dataset:
+        dataset_terms = _context_tokens(evidence_attr.dataset)
+        claim_entities -= dataset_terms
+        evidence_entities -= dataset_terms
+    if claim_attr.metric:
+        metric_token = claim_attr.metric.lower().replace(" score", "")
+        claim_entities.discard(metric_token)
+        evidence_entities.discard(metric_token)
+    if evidence_attr.metric:
+        metric_token = evidence_attr.metric.lower().replace(" score", "")
+        claim_entities.discard(metric_token)
+        evidence_entities.discard(metric_token)
+
+    if claim_entities and evidence_entities and claim_entities.isdisjoint(evidence_entities):
+        return False
+
+    if dataset_match and metric_match:
+        return True
+
+    minimum_shared = 1 if len(claim_tokens) <= 4 else 2
+    overlap_ratio = len(shared) / max(len(claim_tokens), 1)
+    return len(shared) >= minimum_shared and overlap_ratio >= 0.25
+
+
 def _compare_attributes(
     claim_attr: StructuredAttributes,
     ev_attr: StructuredAttributes,
@@ -112,131 +322,126 @@ def _compare_attributes(
     evidence_text: str,
 ) -> tuple[list[AttributeComparisonRow], float, bool, bool]:
     """
-    Returns (rows, numeric_agreement_score, has_hard_numeric_conflict, missing_numeric_evidence).
+    Compare claim attributes without mixing figures from unrelated evidence contexts.
+
+    Returns (rows, numeric_agreement_score, has_hard_numeric_conflict,
+    missing_numeric_evidence).
     """
     rows: list[AttributeComparisonRow] = []
     has_conflict = False
     missing_numeric = False
-
-    # Metric comparison (check if the claim's specific metric appears in combined evidence)
     ev_lower = evidence_text.lower()
+
+    # Metric comparison (informational; quantitative verdicts use sentence-level checks below).
     if claim_attr.metric:
-        claim_metric_in_ev = False
-        for kw, label in METRIC_KEYWORDS:
-            if label == claim_attr.metric and kw in ev_lower:
-                claim_metric_in_ev = True
-                break
-        if claim_metric_in_ev or (ev_attr.metric and ev_attr.metric == claim_attr.metric):
-            m_match = "yes"
-            ev_metric_display = claim_attr.metric
-        elif ev_attr.metric:
-            m_match = "partial"
-            ev_metric_display = ev_attr.metric
+        evidence_metrics = {
+            label
+            for keyword, label in METRIC_KEYWORDS
+            if re.search(rf"\b{re.escape(keyword)}\b", ev_lower)
+        }
+        if claim_attr.metric in evidence_metrics:
+            metric_match, metric_display = "yes", claim_attr.metric
+        elif evidence_metrics:
+            metric_match, metric_display = "partial", ", ".join(sorted(evidence_metrics))
         else:
-            m_match = "missing"
-            ev_metric_display = "Not reported in retrieved passage"
+            metric_match, metric_display = "missing", "Not reported in retrieved passage"
         rows.append(
             AttributeComparisonRow(
                 attribute="Metric",
                 claim_value=claim_attr.metric,
-                evidence_value=ev_metric_display,
-                match=m_match,
+                evidence_value=metric_display,
+                match=metric_match,
             )
         )
 
-    # Dataset comparison (check if the claim's specific dataset appears in combined evidence)
-    claim_dataset_in_ev = False
-    if claim_attr.dataset:
-        claim_ds_token = claim_attr.dataset.lower().split()[0]
-        claim_dataset_in_ev = claim_ds_token in ev_lower
-        if claim_dataset_in_ev or (ev_attr.dataset and claim_ds_token in ev_attr.dataset.lower()):
-            d_match = "yes"
-            ev_ds_display = claim_attr.dataset
-        elif ev_attr.dataset:
-            d_match = "partial"
-            ev_ds_display = ev_attr.dataset
-        else:
-            d_match = "missing"
-            ev_ds_display = "Not specified in retrieved passage"
+    claim_dataset = claim_attr.dataset
+    if claim_dataset:
+        dataset_present = claim_dataset.lower() in ev_lower
         rows.append(
             AttributeComparisonRow(
                 attribute="Dataset / Scope",
-                claim_value=claim_attr.dataset,
-                evidence_value=ev_ds_display,
-                match=d_match,
+                claim_value=claim_dataset,
+                evidence_value=claim_dataset if dataset_present else (
+                    ev_attr.dataset or "Not specified in retrieved passage"
+                ),
+                match="yes" if dataset_present else ("partial" if ev_attr.dataset else "missing"),
             )
         )
 
-    # Numerical comparison
+    claim_mentions = _numeric_mentions(claim_text)
+    evidence_mentions = _numeric_mentions(evidence_text)
     num_score = 0.75
-    if claim_attr.values:
-        c_val = claim_attr.values[0]
-        c_num = _extract_numeric_float(c_val)
-        c_has_pct = "%" in c_val or "percent" in c_val
 
-        ev_nums = [(_extract_numeric_float(v), v) for v in ev_attr.values if _extract_numeric_float(v) is not None]
-        # Exact match check
-        exact_hit = any(c_num is not None and en is not None and abs(c_num - en) <= 0.15 for en, _ in ev_nums)
+    if claim_mentions:
+        matched_claims = 0
+        mismatched_claims: list[tuple[dict[str, object], dict[str, object]]] = []
+        matched_evidence: list[str] = []
 
-        if exact_hit:
-            num_score = 1.0
-            rows.append(
-                AttributeComparisonRow(
-                    attribute="Reported Value",
-                    claim_value=c_val,
-                    evidence_value=next(ev_s for en, ev_s in ev_nums if c_num is not None and en is not None and abs(c_num - en) <= 0.15),
-                    match="yes",
-                )
+        for claim_mention in claim_mentions:
+            claim_unit = claim_mention["unit"]
+            relevant: list[dict[str, object]] = []
+            for evidence_mention in evidence_mentions:
+                evidence_unit = evidence_mention["unit"]
+                if claim_unit != evidence_unit:
+                    continue
+                if _numeric_context_matches(
+                    str(claim_mention["context"]),
+                    str(evidence_mention["context"]),
+                ):
+                    relevant.append(evidence_mention)
+
+            if not relevant:
+                continue
+
+            claim_value = float(claim_mention["value"])
+            exact = next(
+                (
+                    mention for mention in relevant
+                    if abs(claim_value - float(mention["value"]))
+                    <= max(0.15, abs(claim_value) * 0.001)
+                ),
+                None,
             )
-        elif not ev_nums:
-            missing_numeric = True
-            num_score = 0.25
-            rows.append(
-                AttributeComparisonRow(
-                    attribute="Reported Value",
-                    claim_value=c_val,
-                    evidence_value="No quantitative value in retrieved evidence",
-                    match="missing",
-                )
-            )
-        else:
-            # Same unit/metric/dataset with a different reported number -> likely numerical contradiction!
-            same_unit_ev = [
-                (en, ev_s)
-                for en, ev_s in ev_nums
-                if (c_has_pct and ("%" in ev_s or "percent" in ev_s)) or (not c_has_pct and "%" not in ev_s)
-            ]
-            metric_aligned = bool(
-                claim_attr.metric and (
-                    claim_attr.metric == ev_attr.metric
-                    or any(label == claim_attr.metric and kw in ev_lower for kw, label in METRIC_KEYWORDS)
-                )
-            )
-            dataset_aligned = bool(claim_dataset_in_ev or (claim_attr.dataset and claim_attr.dataset == ev_attr.dataset))
-            if same_unit_ev and (metric_aligned or dataset_aligned):
-                has_conflict = True
-                num_score = 0.05
-                rows.append(
-                    AttributeComparisonRow(
-                        attribute="Reported Value",
-                        claim_value=c_val,
-                        evidence_value=same_unit_ev[0][1],
-                        match="no",
-                    )
-                )
+            if exact is not None:
+                matched_claims += 1
+                matched_evidence.append(str(exact["raw"]))
             else:
-                missing_numeric = True
-                num_score = 0.30
-                rows.append(
-                    AttributeComparisonRow(
-                        attribute="Reported Value",
-                        claim_value=c_val,
-                        evidence_value=ev_nums[0][1],
-                        match="partial",
-                    )
-                )
+                # Only a figure in a matching metric/dataset/subject context can
+                # contradict the claim. Other figures in the paper are ignored.
+                mismatched_claims.append((claim_mention, relevant[0]))
 
-    # Generalization scope check
+        num_score = round(matched_claims / len(claim_mentions), 3)
+        if mismatched_claims:
+            has_conflict = True
+            missing_numeric = matched_claims < len(claim_mentions)
+        elif matched_claims < len(claim_mentions):
+            missing_numeric = True
+
+        if matched_claims == len(claim_mentions):
+            comparison = "yes"
+            evidence_display = ", ".join(matched_evidence)
+        elif has_conflict:
+            comparison = "no"
+            evidence_display = ", ".join(
+                str(evidence["raw"]) for _, evidence in mismatched_claims
+            )
+        elif matched_claims:
+            comparison = "partial"
+            evidence_display = ", ".join(matched_evidence) or "Only some values were located"
+        else:
+            comparison = "missing"
+            evidence_display = "No context-matched quantitative value found"
+
+        rows.append(
+            AttributeComparisonRow(
+                attribute="Reported Values",
+                claim_value=", ".join(str(item["raw"]) for item in claim_mentions),
+                evidence_value=evidence_display,
+                match=comparison,
+            )
+        )
+
+    # Scope claims down when their universal language is broader than the evidence.
     if claim_attr.generalization_terms and not ev_attr.generalization_terms:
         rows.append(
             AttributeComparisonRow(
