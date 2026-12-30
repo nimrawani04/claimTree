@@ -208,8 +208,8 @@ def _numeric_context_matches(claim_context: str, evidence_context: str) -> bool:
     if claim_attr.metric and evidence_attr.metric and claim_attr.metric != evidence_attr.metric:
         return False
     if claim_attr.dataset and evidence_attr.dataset:
-        claim_dataset = re.sub(r"\\s+", " ", claim_attr.dataset.lower()).strip()
-        evidence_dataset = re.sub(r"\\s+", " ", evidence_attr.dataset.lower()).strip()
+        claim_dataset = re.sub(r"\s+", " ", claim_attr.dataset.lower()).strip()
+        evidence_dataset = re.sub(r"\s+", " ", evidence_attr.dataset.lower()).strip()
         if claim_dataset != evidence_dataset:
             return False
 
@@ -225,8 +225,8 @@ def _numeric_context_matches(claim_context: str, evidence_context: str) -> bool:
     dataset_match = bool(
         claim_attr.dataset
         and evidence_attr.dataset
-        and re.sub(r"\\s+", " ", claim_attr.dataset.lower()).strip()
-        == re.sub(r"\\s+", " ", evidence_attr.dataset.lower()).strip()
+        and re.sub(r"\s+", " ", claim_attr.dataset.lower()).strip()
+        == re.sub(r"\s+", " ", evidence_attr.dataset.lower()).strip()
     )
     metric_match = bool(claim_attr.metric and evidence_attr.metric and claim_attr.metric == evidence_attr.metric)
     if dataset_match and metric_match:
