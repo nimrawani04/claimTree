@@ -94,3 +94,80 @@ def test_predict_claim_returns_none_when_nli_is_disabled(monkeypatch):
     )
 
     assert result is None
+
+
+
+def test_predict_nli_pairs_batches_encoded_pairs_and_maps_model_logits(monkeypatch):
+    from contextlib import nullcontext
+
+    tokenizer_calls = []
+
+    class FakeTensor:
+        def __init__(self, rows):
+            self.rows = rows
+
+        def to(self, _device):
+            return self
+
+        def detach(self):
+            return self
+
+        def cpu(self):
+            return self
+
+        def tolist(self):
+            return self.rows
+
+    class FakeTokenizer:
+        def __call__(self, premises, hypotheses, **kwargs):
+            tokenizer_calls.append((premises, hypotheses, kwargs))
+            return {"input_ids": FakeTensor([[1] for _ in premises])}
+
+    class FakeModel:
+        def __init__(self):
+            self.calls = 0
+
+        def __call__(self, **_encoded):
+            rows = (
+                [[0.0, 4.0, 1.0]]
+                if self.calls == 0
+                else [[4.0, 0.0, 1.0]]
+            )
+            self.calls += 1
+            return SimpleNamespace(logits=FakeTensor(rows))
+
+    class FakeTorch:
+        @staticmethod
+        def inference_mode():
+            return nullcontext()
+
+    fake_model = FakeModel()
+    monkeypatch.setattr(nli, "NLI_ENABLED", True)
+    monkeypatch.setattr(nli, "NLI_BATCH_SIZE", 1)
+    monkeypatch.setattr(
+        nli,
+        "_load_model",
+        lambda: (
+            FakeTokenizer(),
+            fake_model,
+            FakeTorch(),
+            "cpu",
+            {"contradiction": 0, "entailment": 1, "neutral": 2},
+        ),
+    )
+
+    predictions = nli.predict_nli_pairs(
+        [
+            ("Evidence passage one", "Claim hypothesis one"),
+            ("Evidence passage two", "Claim hypothesis two"),
+        ]
+    )
+
+    assert predictions is not None
+    assert len(predictions) == 2
+    assert predictions[0]["entailment"] > predictions[0]["contradiction"]
+    assert predictions[1]["contradiction"] > predictions[1]["entailment"]
+    assert len(tokenizer_calls) == 2
+    assert tokenizer_calls[0][0] == ["Evidence passage one"]
+    assert tokenizer_calls[0][1] == ["Claim hypothesis one"]
+    assert tokenizer_calls[0][2]["truncation"] is True
