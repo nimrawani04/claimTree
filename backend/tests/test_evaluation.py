@@ -84,3 +84,15 @@ def test_load_dataset_validates_unique_ids_and_labels(tmp_path):
 
     with pytest.raises(ValueError, match="Duplicate evaluation id"):
         load_dataset(dataset)
+
+
+
+def test_bundled_development_dataset_has_all_three_labels():
+    from pathlib import Path
+
+    dataset_path = Path(__file__).parents[1] / "evaluation" / "scientific_nli_dev.jsonl"
+    records = load_dataset(dataset_path)
+
+    assert len(records) == 12
+    assert {record["expected_label"] for record in records} == set(NLI_LABELS)
+    assert all(record.get("source_url") for record in records)
