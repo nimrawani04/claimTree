@@ -1,4 +1,15 @@
-import { Search } from 'lucide-react'
+import {
+  Activity,
+  ArrowUpRight,
+  BookOpen,
+  BarChart3,
+  Code2,
+  FileCheck,
+  FileSearch,
+  History,
+  Search,
+  Settings,
+} from 'lucide-react'
 import { BrandLogo } from './BrandLogo'
 
 export type NavTab = 'verify' | 'results' | 'history' | 'benchmark' | 'developer' | 'about'
@@ -13,13 +24,18 @@ interface NavbarProps {
   onSearchChange: (value: string) => void
 }
 
-const NAV_ITEMS: { id: NavTab; label: string; requiresReport?: boolean }[] = [
-  { id: 'verify', label: 'Verify' },
-  { id: 'results', label: 'Results', requiresReport: true },
-  { id: 'history', label: 'History' },
-  { id: 'benchmark', label: 'Analytics' },
-  { id: 'developer', label: 'API' },
-  { id: 'about', label: 'About' },
+const NAV_ITEMS: {
+  id: NavTab
+  label: string
+  icon: typeof FileSearch
+  requiresReport?: boolean
+}[] = [
+  { id: 'verify', label: 'Verify', icon: FileSearch },
+  { id: 'results', label: 'Results', icon: FileCheck, requiresReport: true },
+  { id: 'history', label: 'History', icon: History },
+  { id: 'benchmark', label: 'Evaluation', icon: BarChart3 },
+  { id: 'developer', label: 'API & tools', icon: Code2 },
+  { id: 'about', label: 'About', icon: BookOpen },
 ]
 
 export function Sidebar({
@@ -32,108 +48,155 @@ export function Sidebar({
   hasReport: boolean
 }) {
   return (
-    <aside className="hidden md:flex flex-col justify-between w-52 shrink-0 hairline-r px-5 py-7 sticky top-0 h-screen bg-[#F4F4F0]">
-      <div className="space-y-10">
+    <aside className="ct-sidebar sticky top-0 hidden h-screen w-[76px] shrink-0 flex-col justify-between border-r border-[var(--ct-line)] bg-[var(--ct-sidebar)] px-3 py-5 md:flex xl:w-[232px] xl:px-4">
+      <div>
         <button
           type="button"
           onClick={() => onTabChange('verify')}
-          className="flex items-center gap-2.5 text-left"
+          className="group flex w-full items-center justify-center gap-3 rounded-xl px-2 py-2.5 text-left transition-colors hover:bg-[var(--ct-hover)] xl:justify-start"
+          aria-label="ClaimTrace home"
         >
-          <BrandLogo size={24} />
-          <span className="text-[15px] font-bold tracking-tight text-[#141514]">ClaimTrace</span>
+          <BrandLogo size={31} />
+          <span className="hidden min-w-0 xl:block">
+            <span className="block text-[15px] font-bold tracking-[-0.04em] text-[var(--ct-ink)]">ClaimTrace</span>
+            <span className="mt-0.5 block text-[10px] font-medium tracking-[0.12em] text-[var(--ct-muted)]">RESEARCH WORKSPACE</span>
+          </span>
         </button>
 
-        <nav className="flex flex-col gap-0.5">
+        <div className="mb-3 mt-10 hidden px-3 text-[10px] font-semibold uppercase tracking-[0.16em] text-[var(--ct-muted)] xl:block">
+          Workspace
+        </div>
+        <nav aria-label="Primary navigation" className="mt-8 flex flex-col gap-1 xl:mt-0">
           {NAV_ITEMS.map((item) => {
             const active = activeTab === item.id
             const disabled = item.requiresReport && !hasReport
+            const Icon = item.icon
             return (
               <button
                 key={item.id}
                 type="button"
                 disabled={disabled}
+                title={item.label}
+                aria-current={active ? 'page' : undefined}
+                aria-label={item.label}
                 onClick={() => onTabChange(item.id)}
-                className={`flex items-center justify-between px-2.5 py-2 rounded-md text-[13px] transition-colors text-left ${
+                className={`group relative flex min-h-11 w-full items-center justify-center gap-3 rounded-xl px-2.5 text-left text-[13px] transition-all xl:justify-start xl:px-3 ${
                   active
-                    ? 'text-[#141514] font-bold bg-[#E6E6E0]'
+                    ? 'bg-[var(--ct-active)] font-semibold text-[var(--ct-ink)]'
                     : disabled
-                      ? 'text-[#B5B8B2] cursor-not-allowed font-medium'
-                      : 'text-[#5A5E5B] font-medium hover:text-[#141514] hover:bg-[#ECECE7]'
+                      ? 'cursor-not-allowed text-[var(--ct-disabled)]'
+                      : 'font-medium text-[var(--ct-muted-strong)] hover:bg-[var(--ct-hover)] hover:text-[var(--ct-ink)]'
                 }`}
               >
-                <span>{item.label}</span>
-                {active && <span className="w-1.5 h-1.5 rounded-full bg-[#3F584C]" />}
+                {active && <span className="absolute bottom-2 left-0 top-2 hidden w-[3px] rounded-r-full bg-[var(--ct-accent)] xl:block" />}
+                <Icon className={`h-[17px] w-[17px] shrink-0 ${active ? 'text-[var(--ct-accent)]' : ''}`} strokeWidth={1.8} />
+                <span className="hidden flex-1 xl:block">{item.label}</span>
+                {active && <span className="hidden h-1.5 w-1.5 rounded-full bg-[var(--ct-accent)] xl:block" />}
               </button>
             )
           })}
         </nav>
       </div>
 
-      <div className="text-[11px] text-[#7A7E7B] leading-relaxed hairline-t pt-4">
-        <div className="font-semibold text-[#141514]">Local Workspace</div>
-        <div>Evidence-grounded verification</div>
+      <div className="space-y-3">
+        <div className="hidden rounded-xl border border-[var(--ct-line)] bg-[var(--ct-panel)] p-3 xl:block">
+          <div className="flex items-center gap-2 text-[11px] font-semibold text-[var(--ct-ink)]">
+            <Activity className="h-3.5 w-3.5 text-[var(--ct-accent)]" />
+            Local workspace
+          </div>
+          <p className="mt-1.5 text-[10px] leading-relaxed text-[var(--ct-muted)]">
+            Reports are stored in this workspace.
+          </p>
+        </div>
+        <div className="flex items-center justify-center gap-2 border-t border-[var(--ct-line)] pt-4 text-[10px] text-[var(--ct-muted)] xl:justify-start xl:px-2">
+          <Settings className="h-3.5 w-3.5" />
+          <span className="hidden xl:block">ClaimTrace · 0.1</span>
+        </div>
       </div>
     </aside>
   )
 }
 
-export function TopHeader({ activeTab, onTabChange, hasReport, title, subtitle, searchQuery, onSearchChange }: NavbarProps) {
+export function TopHeader({
+  activeTab,
+  onTabChange,
+  hasReport,
+  title,
+  subtitle,
+  searchQuery,
+  onSearchChange,
+}: NavbarProps) {
   return (
-    <header className="hairline-b pb-5 space-y-4">
-      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
-        <div className="space-y-1 min-w-0">
-          <div className="flex md:hidden items-center gap-2 mb-3">
-            <BrandLogo size={22} />
-            <span className="text-sm font-bold text-[#141514]">ClaimTrace</span>
+    <header className="sticky top-0 z-20 -mx-5 border-b border-[var(--ct-line)] bg-[var(--ct-bg)]/95 px-5 pb-4 pt-4 backdrop-blur-xl sm:-mx-8 sm:px-8 xl:-mx-12 xl:px-12">
+      <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+        <div className="min-w-0">
+          <div className="mb-1.5 flex items-center gap-2 text-[10px] font-semibold uppercase tracking-[0.16em] text-[var(--ct-muted)]">
+            <span>ClaimTrace</span>
+            <span className="text-[var(--ct-line-strong)]">/</span>
+            <span className="text-[var(--ct-accent)]">{activeTab === 'benchmark' ? 'Evaluation' : activeTab}</span>
           </div>
-          <h1 className="text-2xl sm:text-[32px] font-bold text-[#141514] leading-[1.15] tracking-[-0.03em] truncate">
+          <h1 className="truncate text-[21px] font-semibold tracking-[-0.045em] text-[var(--ct-ink)] sm:text-[25px]">
             {title}
           </h1>
-          <p className="text-[13px] text-[#5F6460]">{subtitle}</p>
+          <p className="mt-1 max-w-2xl text-[12px] leading-relaxed text-[var(--ct-muted-strong)]">{subtitle}</p>
         </div>
 
-        <div className="flex items-center gap-2 border-b border-[#C8CBC4] focus-within:border-[#141514] pb-1.5 w-full sm:w-64 shrink-0 transition-colors">
-          <Search className="w-3.5 h-3.5 text-[#7A7E7B] shrink-0" />
-          <input
-            type="text"
-            value={searchQuery}
-            onChange={(e) => {
-              onSearchChange(e.target.value)
-              if (hasReport && activeTab !== 'results') onTabChange('results')
-            }}
-            placeholder="Filter claims or papers"
-            onKeyDown={(e) => {
-              if (e.key === 'Enter' && hasReport) onTabChange('results')
-            }}
-            className="bg-transparent text-xs text-[#141514] placeholder:text-[#8E928E] outline-none flex-1 min-w-0"
-          />
+        <div className="flex w-full items-center gap-3 lg:w-auto">
+          {activeTab === 'results' && hasReport ? (
+            <div className="flex min-w-0 flex-1 items-center gap-2.5 rounded-xl border border-[var(--ct-line)] bg-[var(--ct-panel)] px-3 py-2.5 transition-colors focus-within:border-[var(--ct-accent)] lg:w-[260px] lg:flex-none">
+              <Search className="h-4 w-4 shrink-0 text-[var(--ct-muted)]" />
+              <input
+                type="search"
+                aria-label="Filter claims or papers"
+                value={searchQuery}
+                onChange={(e) => onSearchChange(e.target.value)}
+                placeholder="Find a claim or paper"
+                className="w-full min-w-0 bg-transparent text-xs text-[var(--ct-ink)] outline-none placeholder:text-[var(--ct-muted)]"
+              />
+            </div>
+          ) : (
+            <div className="inline-flex items-center gap-2 text-[10px] font-medium text-[var(--ct-muted)]">
+              <Activity className="h-3.5 w-3.5 text-[var(--ct-accent)]" />
+              Local workspace
+            </div>
+          )}
+          <a
+            href="https://github.com/nimrawani04/claimTree"
+            target="_blank"
+            rel="noreferrer"
+            className="ml-auto inline-flex shrink-0 items-center gap-1.5 text-[10px] font-semibold text-[var(--ct-muted-strong)] transition-colors hover:text-[var(--ct-ink)] lg:ml-0"
+          >
+            Repository <ArrowUpRight className="h-3.5 w-3.5" />
+          </a>
         </div>
       </div>
 
-      {/* Mobile nav strip */}
-      <div className="flex md:hidden items-center gap-4 overflow-x-auto text-xs">
+      <nav aria-label="Mobile navigation" className="mt-4 flex gap-1 overflow-x-auto pb-0.5 md:hidden">
         {NAV_ITEMS.map((item) => {
           const active = activeTab === item.id
           const disabled = item.requiresReport && !hasReport
+          const Icon = item.icon
           return (
             <button
               key={item.id}
               type="button"
               disabled={disabled}
               onClick={() => onTabChange(item.id)}
-              className={`pb-1 whitespace-nowrap border-b-2 transition-colors ${
+              aria-current={active ? 'page' : undefined}
+              className={`inline-flex shrink-0 items-center gap-1.5 rounded-lg px-3 py-2 text-[11px] font-semibold transition-colors ${
                 active
-                  ? 'border-[#141514] text-[#141514] font-bold'
+                  ? 'bg-[var(--ct-active)] text-[var(--ct-ink)]'
                   : disabled
-                    ? 'border-transparent text-[#B5B8B2]'
-                    : 'border-transparent text-[#5A5E5B] font-medium'
+                    ? 'text-[var(--ct-disabled)]'
+                    : 'text-[var(--ct-muted-strong)] hover:bg-[var(--ct-hover)]'
               }`}
             >
+              <Icon className="h-3.5 w-3.5" />
               {item.label}
             </button>
           )
         })}
-      </div>
+      </nav>
     </header>
   )
 }

@@ -2,21 +2,74 @@
 @tailwind components;
 @tailwind utilities;
 
+:root {
+  color-scheme: light;
+  --ct-bg: #f5f7f4;
+  --ct-sidebar: #f8faf7;
+  --ct-panel: #ffffff;
+  --ct-editor: #fbfcfa;
+  --ct-inspector: #f7f9f6;
+  --ct-soft: #edf1ec;
+  --ct-active: #e7eee8;
+  --ct-hover: #eef2ee;
+  --ct-line: #e3e9e2;
+  --ct-line-strong: #cbd5cc;
+  --ct-ink: #17221d;
+  --ct-muted-strong: #56665c;
+  --ct-muted: #829087;
+  --ct-disabled: #bac4bd;
+  --ct-placeholder: #9aa79e;
+  --ct-accent: #285b46;
+  --ct-accent-hover: #1f4938;
+  --ct-accent-soft: #eaf2ec;
+  --ct-switch-off: #c6d0c8;
+  --ct-danger: #a13d36;
+  --ct-danger-line: #f0d1cd;
+  --ct-danger-soft: #fff5f3;
+}
+
 @layer base {
   html {
     scroll-behavior: smooth;
     font-family: 'Manrope', system-ui, -apple-system, sans-serif;
+    background: var(--ct-bg);
   }
+
   body {
+    min-width: 320px;
+    margin: 0;
+    background: var(--ct-bg);
+    color: var(--ct-ink);
     font-family: 'Manrope', system-ui, -apple-system, sans-serif;
-    background-color: #f4f4f0;
-    color: #141514;
     font-feature-settings: "tnum" on, "lnum" on;
     -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
   }
-  h1, h2, h3, h4 {
-    font-family: 'Manrope', system-ui, -apple-system, sans-serif;
-    letter-spacing: -0.025em;
+
+  button,
+  input,
+  textarea {
+    font: inherit;
+  }
+
+  button:focus-visible,
+  a:focus-visible,
+  input:focus-visible,
+  textarea:focus-visible {
+    outline: 2px solid var(--ct-accent);
+    outline-offset: 3px;
+  }
+
+  ::selection {
+    background: #d7e8dc;
+    color: #17221d;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4 {
+    letter-spacing: -0.035em;
   }
 }
 
@@ -25,27 +78,70 @@
 }
 
 .hairline-b {
-  border-bottom: 1px solid #deded8;
+  border-bottom: 1px solid var(--ct-line);
 }
 
 .hairline-t {
-  border-top: 1px solid #deded8;
+  border-top: 1px solid var(--ct-line);
 }
 
 .hairline-r {
-  border-right: 1px solid #deded8;
+  border-right: 1px solid var(--ct-line);
 }
 
 .verdict-pill {
-  @apply inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold tracking-tight border;
+  @apply inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold tracking-tight;
 }
 
+.ct-range {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 4px;
+  border-radius: 9999px;
+  background: linear-gradient(
+    to right,
+    var(--ct-accent) 0,
+    var(--ct-accent) var(--range-progress, 46%),
+    #dfe6df var(--range-progress, 46%),
+    #dfe6df 100%
+  );
+  outline: none;
+  cursor: pointer;
+}
+
+.ct-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+  border: 3px solid white;
+  background: var(--ct-accent);
+  box-shadow: 0 0 0 1px var(--ct-accent);
+  transition: transform 0.15s ease;
+}
+
+.ct-range::-webkit-slider-thumb:hover {
+  transform: scale(1.12);
+}
+
+.ct-range::-moz-range-thumb {
+  width: 15px;
+  height: 15px;
+  border: 3px solid white;
+  border-radius: 50%;
+  background: var(--ct-accent);
+  box-shadow: 0 0 0 1px var(--ct-accent);
+}
+
+/* Keep the existing results-screen threshold control styled until that screen
+   moves to the shared range component in its dedicated redesign pass. */
 input[type='range'].ct-slider {
   -webkit-appearance: none;
   appearance: none;
   height: 2px;
   border-radius: 9999px;
-  background: #c8cbc4;
+  background: #c8d1ca;
   outline: none;
   cursor: pointer;
 }
@@ -56,20 +152,47 @@ input[type='range'].ct-slider::-webkit-slider-thumb {
   width: 14px;
   height: 14px;
   border-radius: 9999px;
-  background: #141514;
-  border: none;
-  transition: transform 0.15s ease, background-color 0.15s ease;
+  background: var(--ct-accent);
+  border: 2px solid white;
+  box-shadow: 0 0 0 1px var(--ct-accent);
+  transition: transform 0.15s ease;
 }
 
 input[type='range'].ct-slider::-webkit-slider-thumb:hover {
-  transform: scale(1.2);
-  background: #3f584c;
+  transform: scale(1.12);
 }
 
 input[type='range'].ct-slider::-moz-range-thumb {
   width: 14px;
   height: 14px;
   border-radius: 9999px;
-  background: #141514;
-  border: none;
+  background: var(--ct-accent);
+  border: 2px solid white;
+  box-shadow: 0 0 0 1px var(--ct-accent);
+}
+
+.ct-enter {
+  animation: ct-enter 420ms cubic-bezier(0.2, 0.75, 0.25, 1) both;
+}
+
+@keyframes ct-enter {
+  from {
+    opacity: 0;
+    transform: translateY(7px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 }
