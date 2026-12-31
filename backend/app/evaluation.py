@@ -193,7 +193,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     if predictions is None:
         runtime = nli_runtime_info()
         reason = runtime.get("load_error") or "No NLI scores were returned."
-        parser.exit(2, f"NLI inference failed: {reason}\\n")
+        parser.exit(2, f"NLI inference failed: {reason}\n")
 
     report = build_evaluation_report(records, predictions, NLI_MODEL_NAME)
     report["runtime"] = nli_runtime_info()
