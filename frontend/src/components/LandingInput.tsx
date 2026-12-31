@@ -1,13 +1,11 @@
-import { useRef, useState } from 'react'
+import { useRef, useState, type CSSProperties } from 'react'
 import {
   ArrowRight,
   BookOpen,
-  Check,
   FileText,
-  FileUp,
   History,
   Info,
-  Layers3,
+  Layers,
   ShieldCheck,
   SlidersHorizontal,
   Sparkles,
@@ -149,7 +147,7 @@ export function LandingInput({
                     inputMode === 'pdf' ? 'bg-white text-[var(--ct-ink)] shadow-sm' : 'text-[var(--ct-muted-strong)] hover:text-[var(--ct-ink)]'
                   }`}
                 >
-                  <FileUp className="h-3.5 w-3.5" /> Upload PDF
+                  <UploadCloud className="h-3.5 w-3.5" /> Upload PDF
                 </button>
               </div>
             </div>
@@ -372,7 +370,7 @@ export function LandingInput({
                 onChange={(e) => onThresholdChange(parseFloat(e.target.value))}
                 aria-label="Abstention confidence threshold"
                 className="ct-range mt-4 w-full"
-                style={{ '--range-progress': `${((threshold - 0.3) / 0.65) * 100}%` } as React.CSSProperties}
+                style={{ '--range-progress': `${((threshold - 0.3) / 0.65) * 100}%` } as CSSProperties}
               />
               <div className="mt-1 flex justify-between text-[9px] text-[var(--ct-muted)]">
                 <span>More verdicts</span>
@@ -386,7 +384,7 @@ export function LandingInput({
 
             <div className="mt-6 border-t border-[var(--ct-line)] pt-5">
               <div className="flex items-center gap-2 text-[10px] font-semibold text-[var(--ct-ink)]">
-                <Layers3 className="h-3.5 w-3.5 text-[var(--ct-accent)]" />
+                <Layers className="h-3.5 w-3.5 text-[var(--ct-accent)]" />
                 What happens next
               </div>
               <ol className="mt-3 space-y-3">
