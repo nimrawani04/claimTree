@@ -132,6 +132,10 @@ def build_evaluation_report(
         predicted_labels.append(predicted)
         details.append({
             "id": record["id"],
+            "paper_title": record.get("paper_title"),
+            "source_url": record.get("source_url"),
+            "premise": record["premise"],
+            "hypothesis": record["hypothesis"],
             "expected": expected,
             "predicted": predicted,
             "correct": expected == predicted,
@@ -150,6 +154,8 @@ def build_evaluation_report(
             "deliberately altered or out-of-scope claims. They are not independently annotated, "
             "not a held-out benchmark, and not suitable for research-grade performance claims."
         ),
+        "scores_are_calibrated_probabilities": False,
+        "score_notice": "NLI softmax scores are model outputs, not calibrated probabilities.",
         "metrics": classification_metrics(gold_labels, predicted_labels),
         "examples": details,
     }
@@ -175,7 +181,7 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     # Import after checking the environment so the NLI module sees the enabled setting.
     from .config import NLI_MODEL_NAME
-    from .pipeline.nli import predict_nli_pairs
+    from .pipeline.nli import nli_runtime_info, predict_nli_pairs
 
     pairs = [(record["premise"], record["hypothesis"]) for record in records]
     predictions = predict_nli_pairs(pairs)
