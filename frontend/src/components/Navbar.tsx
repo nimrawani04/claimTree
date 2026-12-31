@@ -5,8 +5,8 @@ import {
   BarChart3,
   Code2,
   FileCheck,
+  FileSearch,
   History,
-    FileSearch,
   Search,
   Settings,
 } from 'lucide-react'
@@ -142,34 +142,33 @@ export function TopHeader({
         </div>
 
         <div className="flex w-full items-center gap-3 lg:w-auto">
-          <div className="flex min-w-0 flex-1 items-center gap-2.5 rounded-xl border border-[var(--ct-line)] bg-[var(--ct-panel)] px-3 py-2.5 transition-colors focus-within:border-[var(--ct-accent)] lg:w-[260px] lg:flex-none">
-            <Search className="h-4 w-4 shrink-0 text-[var(--ct-muted)]" />
-            <input
-              type="search"
-              aria-label="Filter claims or papers"
-              value={searchQuery}
-              onChange={(e) => {
-                onSearchChange(e.target.value)
-                if (hasReport && activeTab !== 'results') onTabChange('results')
-              }}
-              placeholder="Find a claim or paper"
-              onKeyDown={(e) => {
-                if (e.key === 'Enter' && hasReport) onTabChange('results')
-              }}
-              className="w-full min-w-0 bg-transparent text-xs text-[var(--ct-ink)] outline-none placeholder:text-[var(--ct-muted)]"
-            />
-            <kbd className="hidden rounded-md border border-[var(--ct-line)] px-1.5 py-0.5 font-mono text-[9px] text-[var(--ct-muted)] sm:block">⌘ K</kbd>
-          </div>
+          {activeTab === 'results' && hasReport ? (
+            <div className="flex min-w-0 flex-1 items-center gap-2.5 rounded-xl border border-[var(--ct-line)] bg-[var(--ct-panel)] px-3 py-2.5 transition-colors focus-within:border-[var(--ct-accent)] lg:w-[260px] lg:flex-none">
+              <Search className="h-4 w-4 shrink-0 text-[var(--ct-muted)]" />
+              <input
+                type="search"
+                aria-label="Filter claims or papers"
+                value={searchQuery}
+                onChange={(e) => onSearchChange(e.target.value)}
+                placeholder="Find a claim or paper"
+                className="w-full min-w-0 bg-transparent text-xs text-[var(--ct-ink)] outline-none placeholder:text-[var(--ct-muted)]"
+              />
+            </div>
+          ) : (
+            <div className="inline-flex items-center gap-2 text-[10px] font-medium text-[var(--ct-muted)]">
+              <Activity className="h-3.5 w-3.5 text-[var(--ct-accent)]" />
+              Local workspace
+            </div>
+          )}
           <a
             href="https://github.com/nimrawani04/claimTree"
             target="_blank"
             rel="noreferrer"
-            className="hidden shrink-0 items-center gap-1.5 text-[11px] font-semibold text-[var(--ct-muted-strong)] transition-colors hover:text-[var(--ct-ink)] lg:inline-flex"
+            className="ml-auto inline-flex shrink-0 items-center gap-1.5 text-[10px] font-semibold text-[var(--ct-muted-strong)] transition-colors hover:text-[var(--ct-ink)] lg:ml-0"
           >
             Repository <ArrowUpRight className="h-3.5 w-3.5" />
           </a>
-        </div>
-      </div>
+        </div>/div>
 
       <nav aria-label="Mobile navigation" className="mt-4 flex gap-1 overflow-x-auto pb-0.5 md:hidden">
         {NAV_ITEMS.map((item) => {
