@@ -164,7 +164,7 @@ export default function App() {
     : headerCopy[tab]
 
   return (
-    <div className="min-h-screen flex bg-[#F4F4F0] text-[#141514]">
+    <div className="min-h-screen flex bg-[var(--ct-bg)] text-[var(--ct-ink)]">
       <Sidebar
         activeTab={tab}
         hasReport={!!report}
@@ -175,7 +175,7 @@ export default function App() {
         }}
       />
 
-      <div className="flex-1 min-w-0 flex flex-col px-6 sm:px-10 lg:px-14 py-7 max-w-[1260px]">
+      <div className="flex min-h-screen min-w-0 flex-1 flex-col"><div className="mx-auto flex min-h-screen w-full max-w-[1600px] flex-1 flex-col px-5 sm:px-8 xl:px-12">
         <TopHeader
           activeTab={tab}
           hasReport={!!report}
@@ -190,7 +190,7 @@ export default function App() {
           }}
         />
 
-        <main className="flex-1 min-w-0 py-8">
+        <main className="min-w-0 flex-1 py-7 sm:py-9">
           {loadingLabel ? (
             <AnalysisProgress label={loadingLabel} />
           ) : tab === 'verify' ? (
@@ -239,13 +239,13 @@ export default function App() {
           )}
         </main>
 
-        <footer className="flex flex-col sm:flex-row items-center justify-between gap-2 px-2 pt-2 pb-1 text-xs text-[#68706C]">
+        <footer className="flex flex-col gap-2 border-t border-[var(--ct-line)] py-5 text-[10px] text-[var(--ct-muted)] sm:flex-row sm:items-center sm:justify-between">
           <span>
-            <strong className="text-[#161817]">ClaimTrace</strong> — Evidence-grounded citation verification
+            <strong className="font-semibold text-[var(--ct-ink)]">ClaimTrace</strong> · Evidence-grounded citation verification
           </span>
           <span>Trace the claim. Trust the evidence.</span>
         </footer>
-      </div>
+      </div></div>
     </div>
   )
 }
