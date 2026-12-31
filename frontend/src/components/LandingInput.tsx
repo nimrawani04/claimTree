@@ -259,7 +259,6 @@ export function LandingInput({
                     <X className="h-3 w-3" /> Remove file
                   </button>
                 )}
-                {fileError && <p role="alert" className="mt-3 text-[11px] font-medium text-[var(--ct-danger)]">{fileError}</p>}
               </div>
             )}
 
