@@ -229,6 +229,30 @@ As AI makes generating information increasingly easy, verifying that information
 
 ---
 
+## Local NLI Development Evaluation
+
+ClaimTrace includes a small, hand-authored NLI development set and a local evaluation command. It is intended to make model changes measurable and to expose obvious class-confusion patterns during development.
+
+Install the optional dependencies and enable the model as described below, then run from the `backend` directory:
+
+```powershell
+python -m app.evaluation
+```
+
+To save a machine-readable report:
+
+```powershell
+python -m app.evaluation --output evaluation/reports/latest.json
+```
+
+The report includes accuracy, per-class precision/recall/F1, macro averages, a confusion matrix, and each example's predicted label and scores.
+
+**Important:** the included fixtures are a small development aid, not an independently annotated or held-out scientific benchmark. This command evaluates three-way NLI on supplied evidence/claim pairs only; it does not evaluate citation resolution, retrieval quality, structured safeguards, or end-to-end ClaimTrace verdicts. Do not use its scores as research-grade performance claims. A larger expert-annotated benchmark is still required.
+
+## Frontend redesign direction
+
+The planned redesign is documented in [docs/FRONTEND_DESIGN_DIRECTION.md](docs/FRONTEND_DESIGN_DIRECTION.md). The goal is a modern evidence-review workspace built around split panes, an evidence canvas, a contextual inspector, timelines and compact ledgers—not a grid of generic cards.
+
 ## Quick Start (Local MVP)
 
 ### 1. Backend (FastAPI + SQLite)
