@@ -134,6 +134,43 @@
   box-shadow: 0 0 0 1px var(--ct-accent);
 }
 
+/* Keep the existing results-screen threshold control styled until that screen
+   moves to the shared range component in its dedicated redesign pass. */
+input[type='range'].ct-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 2px;
+  border-radius: 9999px;
+  background: #c8d1ca;
+  outline: none;
+  cursor: pointer;
+}
+
+input[type='range'].ct-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 14px;
+  height: 14px;
+  border-radius: 9999px;
+  background: var(--ct-accent);
+  border: 2px solid white;
+  box-shadow: 0 0 0 1px var(--ct-accent);
+  transition: transform 0.15s ease;
+}
+
+input[type='range'].ct-slider::-webkit-slider-thumb:hover {
+  transform: scale(1.12);
+}
+
+input[type='range'].ct-slider::-moz-range-thumb {
+  width: 14px;
+  height: 14px;
+  border-radius: 9999px;
+  background: var(--ct-accent);
+  border: 2px solid white;
+  box-shadow: 0 0 0 1px var(--ct-accent);
+}
+
 .ct-enter {
   animation: ct-enter 420ms cubic-bezier(0.2, 0.75, 0.25, 1) both;
 }
