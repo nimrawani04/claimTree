@@ -119,9 +119,14 @@ def build_evaluation_report(
     predicted_labels: list[str] = []
 
     for record, scores in zip(records, score_rows):
+        missing_labels = set(NLI_LABELS) - set(scores)
+        if missing_labels:
+            raise ValueError(
+                f"Missing NLI scores for evaluation case {record['id']}: {sorted(missing_labels)}"
+            )
         normalized: dict[str, float] = {}
         for label in NLI_LABELS:
-            value = float(scores.get(label, 0.0))
+            value = float(scores[label])
             if not math.isfinite(value) or value < 0.0 or value > 1.0:
                 raise ValueError(f"Invalid {label} score for evaluation case {record['id']}.")
             normalized[label] = round(value, 6)
@@ -186,9 +191,12 @@ def main(argv: Sequence[str] | None = None) -> int:
     pairs = [(record["premise"], record["hypothesis"]) for record in records]
     predictions = predict_nli_pairs(pairs)
     if predictions is None:
-        parser.exit(2, "NLI inference returned no predictions. Check the model-load or inference log.\n")
+        runtime = nli_runtime_info()
+        reason = runtime.get("load_error") or "No NLI scores were returned."
+        parser.exit(2, f"NLI inference failed: {reason}\\n")
 
     report = build_evaluation_report(records, predictions, NLI_MODEL_NAME)
+    report["runtime"] = nli_runtime_info()
     rendered = json.dumps(report, indent=2, ensure_ascii=False)
     print(rendered)
 
