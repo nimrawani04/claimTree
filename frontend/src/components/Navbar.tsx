@@ -168,7 +168,8 @@ export function TopHeader({
           >
             Repository <ArrowUpRight className="h-3.5 w-3.5" />
           </a>
-        </div>/div>
+        </div>
+      </div>
 
       <nav aria-label="Mobile navigation" className="mt-4 flex gap-1 overflow-x-auto pb-0.5 md:hidden">
         {NAV_ITEMS.map((item) => {
