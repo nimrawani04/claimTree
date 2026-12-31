@@ -2,14 +2,13 @@ import {
   Activity,
   ArrowUpRight,
   BookOpen,
-  ChartNoAxesCombined,
+  BarChart3,
   Code2,
-  FileCheck2,
+  FileCheck,
   History,
-  Info,
-  ScanSearch,
+    FileSearch,
   Search,
-  Settings2,
+  Settings,
 } from 'lucide-react'
 import { BrandLogo } from './BrandLogo'
 
@@ -28,16 +27,15 @@ interface NavbarProps {
 const NAV_ITEMS: {
   id: NavTab
   label: string
-  description: string
-  icon: typeof ScanSearch
+  icon: typeof FileSearch
   requiresReport?: boolean
 }[] = [
-  { id: 'verify', label: 'Verify', description: 'Start a new evidence review', icon: ScanSearch },
-  { id: 'results', label: 'Results', description: 'Open the latest verification', icon: FileCheck2, requiresReport: true },
-  { id: 'history', label: 'History', description: 'Browse saved reports', icon: History },
-  { id: 'benchmark', label: 'Evaluation', description: 'Inspect workspace analytics', icon: ChartNoAxesCombined },
-  { id: 'developer', label: 'API & tools', description: 'Developer documentation', icon: Code2 },
-  { id: 'about', label: 'About', description: 'Learn about ClaimTrace', icon: BookOpen },
+  { id: 'verify', label: 'Verify', icon: FileSearch },
+  { id: 'results', label: 'Results', icon: FileCheck, requiresReport: true },
+  { id: 'history', label: 'History', icon: History },
+  { id: 'benchmark', label: 'Evaluation', icon: BarChart3 },
+  { id: 'developer', label: 'API & tools', icon: Code2 },
+  { id: 'about', label: 'About', icon: BookOpen },
 ]
 
 export function Sidebar({
@@ -111,7 +109,7 @@ export function Sidebar({
           </p>
         </div>
         <div className="flex items-center justify-center gap-2 border-t border-[var(--ct-line)] pt-4 text-[10px] text-[var(--ct-muted)] xl:justify-start xl:px-2">
-          <Settings2 className="h-3.5 w-3.5" />
+          <Settings className="h-3.5 w-3.5" />
           <span className="hidden xl:block">ClaimTrace · 0.1</span>
         </div>
       </div>
