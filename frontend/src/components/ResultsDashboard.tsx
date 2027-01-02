@@ -1,11 +1,10 @@
-import { useMemo, useState } from 'react'
+import { useMemo, useState, type CSSProperties } from 'react'
 import {
   ArrowRight,
   Check,
   Copy,
   Download,
   ExternalLink,
-  FileText,
   Filter,
   Info,
   Search,
@@ -38,12 +37,6 @@ function effectiveVerdict(claim: VerifiedClaim, threshold: number): SupportVerdi
   if (claim.raw_verdict === 'unverifiable') return 'unverifiable'
   if (claim.verdict_confidence < threshold) return 'unverifiable'
   return claim.raw_verdict
-}
-
-function verdictLabel(verdict: SupportVerdict): string {
-  return verdict === 'partially_supported'
-    ? 'Partially supported'
-    : verdict.charAt(0).toUpperCase() + verdict.slice(1)
 }
 
 function formatDate(value: string): string {
@@ -248,7 +241,7 @@ export function ResultsDashboard({
               value={threshold}
               onChange={(event) => onThresholdChange(parseFloat(event.target.value))}
               className="ct-range mt-3 w-full"
-              style={{ '--range-progress': `${((threshold - 0.3) / 0.65) * 100}%` } as React.CSSProperties}
+              style={{ '--range-progress': `${((threshold - 0.3) / 0.65) * 100}%` } as CSSProperties}
             />
             <p className="mt-1 text-[9px] leading-relaxed text-[var(--ct-muted)]">
               Lower-confidence claims are shown as unverifiable. This changes the displayed verdicts, not the underlying model output.
