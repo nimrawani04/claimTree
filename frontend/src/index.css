@@ -23,9 +23,14 @@
   --ct-accent-hover: #1f4938;
   --ct-accent-soft: #eaf2ec;
   --ct-switch-off: #c6d0c8;
-  --ct-danger: #a13d36;
   --ct-danger-line: #f0d1cd;
-  --ct-danger-soft: #fff5f3;
+  --ct-success: #286247;
+  --ct-success-soft: #eaf3ed;
+  --ct-warning: #936918;
+  --ct-warning-soft: #f8f1df;
+  --ct-danger: #a13d36;
+  --ct-danger-soft: #fff0ed;
+  --ct-neutral: #87938b;
 }
 
 @layer base {
