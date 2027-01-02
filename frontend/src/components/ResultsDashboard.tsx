@@ -182,7 +182,7 @@ export function ResultsDashboard({
             </div>
           ))}
           <div className="col-span-2 border-l-2 border-[var(--ct-line-strong)] pl-3 sm:col-span-4 xl:col-span-1">
-            <div className="text-[9px] font-semibold uppercase tracking-[0.13em] text-[var(--ct-muted)]">References matched</div>
+            <div className="text-[9px] font-semibold uppercase tracking-[0.13em] text-[var(--ct-muted)]">Verified references</div>
             <div className="mt-1 text-[25px] font-semibold tracking-[-0.045em] text-[var(--ct-ink)] tabular">
               {report.summary.verified_references}
               <span className="ml-1 text-[12px] font-medium text-[var(--ct-muted)]">/ {report.summary.total_references}</span>
@@ -193,8 +193,8 @@ export function ResultsDashboard({
         <div className="grid gap-4 border-y border-[var(--ct-line)] py-4 lg:grid-cols-[minmax(0,1fr)_minmax(220px,300px)] lg:items-center">
           <div className="space-y-2">
             <div className="flex flex-wrap items-center justify-between gap-2 text-[10px]">
-              <span className="font-semibold text-[var(--ct-ink)]">Judgement coverage</span>
-              <span className="font-mono tabular text-[var(--ct-muted-strong)]">{coveragePct}% · {judgedCount} of {totalClaims} claims received a verdict</span>
+              <span className="font-semibold text-[var(--ct-ink)]">Decisive verdict coverage</span>
+              <span className="font-mono tabular text-[var(--ct-muted-strong)]">{coveragePct}% · {judgedCount} of {totalClaims} claims have a supported, partial or unsupported assessment</span>
             </div>
             <div
               className="flex h-2.5 w-full overflow-hidden rounded-full bg-[var(--ct-soft)]"
