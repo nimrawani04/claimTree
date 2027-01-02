@@ -1,34 +1,84 @@
 import type { EvidenceCoverage, ExistenceStatus, SupportVerdict } from '../types'
 
 export function VerdictBadge({ verdict }: { verdict: SupportVerdict }) {
-  const map: Record<SupportVerdict, { label: string; dot: string; text: string }> = {
-    supported: { label: 'Supported', dot: 'bg-[#3F584C]', text: 'text-[#2F463B]' },
-    partially_supported: { label: 'Partially supported', dot: 'bg-[#B98B2B]', text: 'text-[#876216]' },
-    unsupported: { label: 'Unsupported', dot: 'bg-[#B54B3E]', text: 'text-[#8E3227]' },
-    unverifiable: { label: 'Unverifiable', dot: 'bg-[#8F9590]', text: 'text-[#555A56]' },
+  const map: Record<SupportVerdict, { label: string; dot: string; text: string; surface: string }> = {
+    supported: {
+      label: 'Supported',
+      dot: 'bg-[var(--ct-success)]',
+      text: 'text-[var(--ct-success)]',
+      surface: 'bg-[var(--ct-success-soft)]',
+    },
+    partially_supported: {
+      label: 'Partially supported',
+      dot: 'bg-[var(--ct-warning)]',
+      text: 'text-[var(--ct-warning)]',
+      surface: 'bg-[var(--ct-warning-soft)]',
+    },
+    unsupported: {
+      label: 'Unsupported',
+      dot: 'bg-[var(--ct-danger)]',
+      text: 'text-[var(--ct-danger)]',
+      surface: 'bg-[var(--ct-danger-soft)]',
+    },
+    unverifiable: {
+      label: 'Unverifiable',
+      dot: 'bg-[var(--ct-neutral)]',
+      text: 'text-[var(--ct-muted-strong)]',
+      surface: 'bg-[var(--ct-soft)]',
+    },
   }
-  const { label, dot, text } = map[verdict] || map.unverifiable
+  const { label, dot, text, surface } = map[verdict] || map.unverifiable
   return (
-    <span className={`inline-flex items-center gap-1.5 text-xs font-semibold ${text}`}>
-      <span className={`w-1.5 h-1.5 rounded-full ${dot}`} />
+    <span className={`inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-[9px] font-semibold ${text} ${surface}`}>
+      <span className={`h-1.5 w-1.5 rounded-full ${dot}`} />
       {label}
     </span>
   )
 }
 
 export function ExistenceBadge({ status }: { status: ExistenceStatus }) {
-  const map: Record<ExistenceStatus, { label: string; dot: string; text: string }> = {
-    verified: { label: 'Verified', dot: 'bg-[#3F584C]', text: 'text-[#2F463B]' },
-    verified_with_discrepancies: { label: 'Metadata discrepancy', dot: 'bg-[#B98B2B]', text: 'text-[#876216]' },
-    ambiguous_match: { label: 'Ambiguous match', dot: 'bg-[#5B7A94]', text: 'text-[#3B556B]' },
-    fabrication_suspected: { label: 'Fabrication suspected', dot: 'bg-[#B54B3E]', text: 'text-[#8E3227]' },
-    verification_unavailable: { label: 'Unavailable', dot: 'bg-[#8F9590]', text: 'text-[#555A56]' },
-    not_found: { label: 'Not found', dot: 'bg-[#8F9590]', text: 'text-[#555A56]' },
+  const map: Record<ExistenceStatus, { label: string; dot: string; text: string; surface: string }> = {
+    verified: {
+      label: 'Verified',
+      dot: 'bg-[var(--ct-success)]',
+      text: 'text-[var(--ct-success)]',
+      surface: 'bg-[var(--ct-success-soft)]',
+    },
+    verified_with_discrepancies: {
+      label: 'Metadata discrepancy',
+      dot: 'bg-[var(--ct-warning)]',
+      text: 'text-[var(--ct-warning)]',
+      surface: 'bg-[var(--ct-warning-soft)]',
+    },
+    ambiguous_match: {
+      label: 'Ambiguous match',
+      dot: 'bg-sky-700',
+      text: 'text-sky-800',
+      surface: 'bg-sky-50',
+    },
+    fabrication_suspected: {
+      label: 'Fabrication suspected',
+      dot: 'bg-[var(--ct-danger)]',
+      text: 'text-[var(--ct-danger)]',
+      surface: 'bg-[var(--ct-danger-soft)]',
+    },
+    verification_unavailable: {
+      label: 'Unavailable',
+      dot: 'bg-[var(--ct-neutral)]',
+      text: 'text-[var(--ct-muted-strong)]',
+      surface: 'bg-[var(--ct-soft)]',
+    },
+    not_found: {
+      label: 'Not found',
+      dot: 'bg-[var(--ct-neutral)]',
+      text: 'text-[var(--ct-muted-strong)]',
+      surface: 'bg-[var(--ct-soft)]',
+    },
   }
-  const { label, dot, text } = map[status] || map.not_found
+  const { label, dot, text, surface } = map[status] || map.not_found
   return (
-    <span className={`inline-flex items-center gap-1.5 text-xs font-semibold ${text}`}>
-      <span className={`w-1.5 h-1.5 rounded-full ${dot}`} />
+    <span className={`inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-[9px] font-semibold ${text} ${surface}`}>
+      <span className={`h-1.5 w-1.5 rounded-full ${dot}`} />
       {label}
     </span>
   )
@@ -42,5 +92,9 @@ export function CoverageLabel({ coverage }: { coverage: EvidenceCoverage }) {
     metadata_only: 'Metadata only',
     none: 'No evidence',
   }
-  return <span className="text-[11px] font-mono text-[#6F7470]">{labels[coverage] || 'No evidence'}</span>
+  return (
+    <span className="inline-flex items-center rounded-md border border-[var(--ct-line)] px-2 py-1 text-[8px] font-medium text-[var(--ct-muted-strong)]">
+      {labels[coverage] || 'No evidence'}
+    </span>
+  )
 }
